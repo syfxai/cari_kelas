@@ -129,6 +129,8 @@ export default function ReplacementPage() {
   // Multi-Class Planning States
   const [selectedMultiKeys, setSelectedMultiKeys] = useState<string[]>([]);
   const [multiPlans, setMultiPlans] = useState<Record<string, MultiPlannedSlotItem>>({});
+  const [classSchedules, setClassSchedules] = useState<Record<string, TimetableSlot[]>>({});
+  const multiRequestIdRef = useRef<number>(0);
 
   // View & Filter States (Single Mode)
   const [viewMode, setViewMode] = useState<'matrix' | 'list'>('matrix');
@@ -278,6 +280,7 @@ export default function ReplacementPage() {
     setActiveSlotOption(null);
     setSelectedMultiKeys([]);
     setMultiPlans({});
+    setClassSchedules({});
     setMessage('');
 
     if (typeof window !== 'undefined') {
@@ -376,6 +379,7 @@ export default function ReplacementPage() {
     setActiveSlotOption(null);
     setSelectedMultiKeys([]);
     setMultiPlans({});
+    setClassSchedules({});
     setMessage('');
     if (typeof window !== 'undefined') {
       localStorage.removeItem(STORAGE_KEYS.TEACHER);
@@ -536,9 +540,12 @@ export default function ReplacementPage() {
 
   // Auto-distribute slots intelligently via API
   const applySmartDistribution = async (slotsToPlan: TimetableSlot[]) => {
+    const reqId = ++multiRequestIdRef.current;
+
     if (!teacher || slotsToPlan.length === 0) {
       setSelectedMultiKeys([]);
       setMultiPlans({});
+      setClassSchedules({});
       return;
     }
 
@@ -554,17 +561,18 @@ export default function ReplacementPage() {
       });
 
       const data = await res.json();
+      if (reqId !== multiRequestIdRef.current) return;
+
       if (data.success && data.data) {
         setMultiPlans(data.data);
-        const keys = slotsToPlan.map(
-          s => `${s.day}-${s.time}-${s.timeEnd}-${s.subject}-${s.class}`
-        );
-        setSelectedMultiKeys(keys);
+        setClassSchedules(data.classSchedules || {});
       }
     } catch (err) {
       console.error('Smart distribution error:', err);
     } finally {
-      setAutoPlanningLoading(false);
+      if (reqId === multiRequestIdRef.current) {
+        setAutoPlanningLoading(false);
+      }
     }
   };
 
@@ -590,16 +598,20 @@ export default function ReplacementPage() {
   };
 
   const selectAllTeacherSlots = () => {
-    const allKeys = allTeacherSlots.map(
+    const regularSlots = allTeacherSlots.filter(s => Boolean(s.class?.trim()));
+    const slotsToSelect = regularSlots.length > 0 ? regularSlots : allTeacherSlots;
+    const allKeys = slotsToSelect.map(
       s => `${s.day}-${s.time}-${s.timeEnd}-${s.subject}-${s.class}`
     );
     setSelectedMultiKeys(allKeys);
-    applySmartDistribution(allTeacherSlots);
+    applySmartDistribution(slotsToSelect);
   };
 
   const clearAllMultiSelections = () => {
+    multiRequestIdRef.current += 1;
     setSelectedMultiKeys([]);
     setMultiPlans({});
+    setClassSchedules({});
   };
 
   const applySuggestionToSlot = (key: string, suggestion: SmartSuggestionOption) => {
@@ -617,6 +629,7 @@ export default function ReplacementPage() {
           targetTimeEnd: suggestion.timeEnd,
           targetRoom: suggestion.roomName,
           availableRooms: suggestion.availableRooms,
+          noFreeSlot: false,
         },
       };
     });
@@ -649,35 +662,39 @@ export default function ReplacementPage() {
       const data = await res.json();
       if (data.success && data.data) {
         const targetCat = item.originalCategory;
-        const allAvail = (data.data.available || []).map((r: any) => ({
+        const availableList = (data.data.available || []) as RoomOption[];
+        const allAvail: RoomOption[] = availableList.map(r => ({
           id: r.id || r.name,
           name: r.name,
           category: r.category,
           isOnline: r.isOnline,
         }));
 
-        const matching = allAvail.filter((r: any) => {
+        const matching = allAvail.filter(r => {
           if (targetCat === 'lab') return r.category === 'lab';
           if (targetCat === 'lecture') return r.category === 'lecture';
-          if (targetCat === 'online') return r.isOnline;
+          if (targetCat === 'online') return Boolean(r.isOnline);
           return true;
         });
 
         const finalRooms = matching.length > 0 ? matching : allAvail;
 
-        setMultiPlans(prev => ({
-          ...prev,
-          [key]: {
-            ...prev[key],
-            availableRooms: finalRooms,
-            loadingRooms: false,
-            targetRoom:
-              finalRooms.length > 0 &&
-              !finalRooms.some((r: any) => r.name === prev[key]?.targetRoom)
-                ? finalRooms[0].name
-                : prev[key]?.targetRoom,
-          },
-        }));
+        setMultiPlans(prev => {
+          const prevItem = prev[key];
+          if (!prevItem) return prev;
+          return {
+            ...prev,
+            [key]: {
+              ...prevItem,
+              availableRooms: finalRooms,
+              loadingRooms: false,
+              targetRoom:
+                finalRooms.length > 0 && !finalRooms.some(r => r.name === prevItem.targetRoom)
+                  ? finalRooms[0].name
+                  : prevItem.targetRoom,
+            },
+          };
+        });
       }
     } catch {
       setMultiPlans(prev => ({
@@ -690,40 +707,61 @@ export default function ReplacementPage() {
   const updateMultiPlanField = (
     key: string,
     field: 'targetDay' | 'targetPeriod' | 'durationHours' | 'targetRoom',
-    val: any
+    val: string | number
   ) => {
-    setMultiPlans(prev => {
-      const current = prev[key];
-      if (!current) return prev;
+    const current = multiPlans[key];
+    if (!current) return;
 
-      const updated = { ...current, [field]: val };
-      if (field === 'targetPeriod' || field === 'durationHours') {
-        const periodNum = field === 'targetPeriod' ? Number(val) : current.targetPeriod;
-        const duration = field === 'durationHours' ? Number(val) : current.durationHours;
-        const startH = periodNum + 7;
-        const endH = startH + duration;
-        updated.targetTimeStart = `${String(startH).padStart(2, '0')}:00`;
-        updated.targetTimeEnd = `${String(endH).padStart(2, '0')}:00`;
+    let nextDay = current.targetDay;
+    let nextPeriod = current.targetPeriod;
+    let nextDuration = current.durationHours;
+    let nextRoom = current.targetRoom;
+
+    if (field === 'targetDay') {
+      nextDay = String(val);
+    } else if (field === 'targetPeriod') {
+      nextPeriod = Number(val);
+      if (nextPeriod + nextDuration - 1 > 10) {
+        nextDuration = Math.max(1, 11 - nextPeriod);
       }
-      return { ...prev, [key]: updated };
+    } else if (field === 'durationHours') {
+      nextDuration = Number(val);
+      if (nextPeriod + nextDuration - 1 > 10) {
+        nextPeriod = Math.max(1, 11 - nextDuration);
+      }
+    } else if (field === 'targetRoom') {
+      nextRoom = String(val);
+    }
+
+    const startH = nextPeriod + 7;
+    const endH = startH + nextDuration;
+    const startStr = `${String(startH).padStart(2, '0')}:00`;
+    const endStr = `${String(endH).padStart(2, '0')}:00`;
+
+    setMultiPlans(prev => {
+      const latest = prev[key];
+      if (!latest) return prev;
+      return {
+        ...prev,
+        [key]: {
+          ...latest,
+          targetDay: nextDay,
+          targetPeriod: nextPeriod,
+          durationHours: nextDuration,
+          targetTimeStart: startStr,
+          targetTimeEnd: endStr,
+          targetRoom: nextRoom,
+          noFreeSlot: false,
+        },
+      };
     });
 
     if (field === 'targetDay' || field === 'targetPeriod' || field === 'durationHours') {
-      const current = multiPlans[key];
-      if (current) {
-        const periodNum = field === 'targetPeriod' ? Number(val) : current.targetPeriod;
-        const duration = field === 'durationHours' ? Number(val) : current.durationHours;
-        const startH = periodNum + 7;
-        const endH = startH + duration;
-        const startStr = `${String(startH).padStart(2, '0')}:00`;
-        const endStr = `${String(endH).padStart(2, '0')}:00`;
-        const dayStr = field === 'targetDay' ? String(val) : current.targetDay;
-        fetchRoomsForMultiItem(key, dayStr, startStr, endStr);
-      }
+      fetchRoomsForMultiItem(key, nextDay, startStr, endStr);
     }
   };
 
-  // Cross-collision checks for planned items
+  // Cross-collision checks for planned items (teacher, student classes, rooms, Solat Jumaat, batch)
   const multiPlanCollisions = useMemo(() => {
     const collisions: Record<string, string[]> = {};
     selectedMultiKeys.forEach(key => {
@@ -738,7 +776,7 @@ export default function ReplacementPage() {
       const aStart = timeToMinutes(planA.targetTimeStart);
       const aEnd = timeToMinutes(planA.targetTimeEnd);
 
-      // 1. Check with other planned items
+      // 1 & 2. Check time & physical room overlap with other planned items in batch
       for (let j = i + 1; j < selectedMultiKeys.length; j++) {
         const keyB = selectedMultiKeys[j];
         const planB = multiPlans[keyB];
@@ -749,39 +787,96 @@ export default function ReplacementPage() {
           const bEnd = timeToMinutes(planB.targetTimeEnd);
 
           if (aStart < bEnd && aEnd > bStart) {
-            collisions[keyA].push(`Pertembungan waktu dengan kelas ${planB.sourceSlot.class}`);
-            collisions[keyB].push(`Pertembungan waktu dengan kelas ${planA.sourceSlot.class}`);
+            collisions[keyA].push(
+              `Pertembungan waktu dengan kelas ${planB.sourceSlot.class || planB.sourceSlot.subject}`
+            );
+            collisions[keyB].push(
+              `Pertembungan waktu dengan kelas ${planA.sourceSlot.class || planA.sourceSlot.subject}`
+            );
           }
-          if (
-            planA.targetRoom &&
-            planB.targetRoom &&
-            planA.targetRoom === planB.targetRoom &&
-            aStart < bEnd &&
-            aEnd > bStart
-          ) {
+
+          const aIsPhysical =
+            Boolean(planA.targetRoom) &&
+            planA.targetRoom !== 'Tiada Bilik' &&
+            !planA.targetRoom.toUpperCase().includes('ONLINE');
+          const bIsPhysical =
+            Boolean(planB.targetRoom) &&
+            planB.targetRoom !== 'Tiada Bilik' &&
+            !planB.targetRoom.toUpperCase().includes('ONLINE');
+
+          if (aIsPhysical && bIsPhysical && planA.targetRoom === planB.targetRoom && aStart < bEnd && aEnd > bStart) {
             collisions[keyA].push(`Pertembungan bilik (${planA.targetRoom})`);
             collisions[keyB].push(`Pertembungan bilik (${planB.targetRoom})`);
           }
         }
       }
 
-      // 2. Check with teacher's other unreplaced slots
+      // 3. Check against ALL of the teacher's regular weekly slots
       if (teacher && teacher.slots) {
         teacher.slots.forEach(slot => {
-          const slotKey = `${slot.day}-${slot.time}-${slot.timeEnd}-${slot.subject}-${slot.class}`;
-          if (!selectedMultiKeys.includes(slotKey) && slot.day === planA.targetDay) {
+          if (slot.day.toLowerCase() === planA.targetDay.toLowerCase()) {
             const sStart = timeToMinutes(slot.time);
             const sEnd = timeToMinutes(slot.timeEnd || slot.time);
             if (aStart < sEnd && aEnd > sStart) {
-              collisions[keyA].push(`Pensyarah ada kelas asal (${slot.subject} - ${slot.class})`);
+              collisions[keyA].push(
+                `Jadual asal pensyarah (${slot.subject}${slot.class ? ` - ${slot.class}` : ''})`
+              );
             }
           }
         });
       }
+
+      // 4. Check against ALL student class schedules
+      const classNames = (planA.sourceSlot.class || '')
+        .split(',')
+        .map(c => c.trim())
+        .filter(Boolean);
+      classNames.forEach(cn => {
+        const studentSlots = classSchedules[cn.toLowerCase()] || [];
+        studentSlots.forEach(cs => {
+          if (cs.day.toLowerCase() === planA.targetDay.toLowerCase()) {
+            const csStart = timeToMinutes(cs.time);
+            const csEnd = timeToMinutes(cs.timeEnd || cs.time);
+            if (aStart < csEnd && aEnd > csStart) {
+              collisions[keyA].push(
+                `Pelajar ${cn} ada kelas (${cs.subject}${cs.teacher ? ` / ${cs.teacher}` : ''})`
+              );
+            }
+          }
+        });
+      });
+
+      // 5. Check Friday Solat Jumaat & college end-of-day bound
+      if (planA.targetDay === 'Friday' && aStart < 900 && aEnd > 720) {
+        collisions[keyA].push('Waktu Solat Jumaat / Rehat (12:00 PM – 3:00 PM)');
+      }
+      if (aEnd > 1080) {
+        collisions[keyA].push('Melebihi waktu tamat kolej (6:00 PM)');
+      }
+
+      // 6. Check room availability
+      if (planA.noFreeSlot) {
+        collisions[keyA].push('Tiada slot lapang serentak untuk pensyarah, pelajar & bilik');
+      } else if (
+        !planA.loadingRooms &&
+        planA.targetRoom &&
+        planA.targetRoom !== 'Tiada Bilik' &&
+        Array.isArray(planA.availableRooms)
+      ) {
+        if (planA.availableRooms.length === 0) {
+          collisions[keyA].push('Tiada bilik kosong pada waktu ini');
+        } else if (!planA.availableRooms.some(r => r.name === planA.targetRoom)) {
+          collisions[keyA].push(`Bilik ${planA.targetRoom} sedang digunakan pada waktu ini`);
+        }
+      }
     }
 
+    Object.keys(collisions).forEach(k => {
+      collisions[k] = Array.from(new Set(collisions[k]));
+    });
+
     return collisions;
-  }, [selectedMultiKeys, multiPlans, teacher]);
+  }, [selectedMultiKeys, multiPlans, teacher, classSchedules]);
 
   const totalCollisionsCount = useMemo(() => {
     return Object.values(multiPlanCollisions).reduce((acc, curr) => acc + curr.length, 0);
@@ -812,6 +907,7 @@ export default function ReplacementPage() {
         const plan = multiPlans[key];
         if (!plan) return [];
         const slot = plan.sourceSlot;
+        const statusLabel = (multiPlanCollisions[key] || []).length > 0 ? 'Konflik' : 'Sah';
         return [
           String(idx + 1),
           `"${teacher.name}"`,
@@ -823,7 +919,7 @@ export default function ReplacementPage() {
           `"${DAY_LABELS[plan.targetDay] || plan.targetDay}"`,
           `"${formatTime(plan.targetTimeStart)} - ${formatTime(plan.targetTimeEnd)}"`,
           `"${plan.targetRoom}"`,
-          `"Disahkan"`,
+          `"${statusLabel}"`,
         ];
       }).filter(r => r.length > 0),
     ];
@@ -1228,7 +1324,14 @@ export default function ReplacementPage() {
                                 const isSource =
                                   selectedSourceSlot?.day.toLowerCase() === day.toLowerCase() &&
                                   selectedSourceSlot?.time === p.start;
-                                const isFridayMentor = day === 'Friday' && (p.period === 3 || p.period === 4);
+                                const isMentorConflict = Boolean(
+                                  conflictSlot?.reasons?.some(r =>
+                                    r.slot?.subject?.toLowerCase().includes('mentor')
+                                  )
+                                );
+                                const isBreakConflict = Boolean(
+                                  conflictSlot?.reasons?.some(r => r.type === 'break')
+                                );
                                 const isSelectedActive =
                                   activeSlotOption?.day === day && activeSlotOption?.time === p.start;
 
@@ -1284,13 +1387,28 @@ export default function ReplacementPage() {
                                   );
                                 }
 
-                                // 3. Special: Mentor Mentee on Friday
-                                if (isFridayMentor && conflictSlot) {
+                                // 3. Special: Mentor Mentee or Solat Jumaat break
+                                if (isMentorConflict && conflictSlot) {
                                   return (
                                     <td key={p.period} className="p-0 align-middle">
                                       <div className="bg-slate-100 rounded-2xl p-2.5 min-h-[64px] flex flex-col items-center justify-center text-slate-600 text-[10px] leading-tight">
                                         <span className="font-bold text-slate-800">Mentor</span>
                                         <span className="font-bold text-slate-800">Mentee</span>
+                                      </div>
+                                    </td>
+                                  );
+                                }
+
+                                if (isBreakConflict && conflictSlot) {
+                                  return (
+                                    <td
+                                      key={p.period}
+                                      className="p-0 align-middle"
+                                      title="Waktu Rehat / Solat Jumaat (12:00 PM – 3:00 PM)"
+                                    >
+                                      <div className="bg-amber-50/70 border border-amber-200/70 rounded-2xl p-2.5 min-h-[64px] flex flex-col items-center justify-center text-amber-800 text-[10px] leading-tight">
+                                        <span className="font-bold">Solat</span>
+                                        <span className="font-bold">Jumaat</span>
                                       </div>
                                     </td>
                                   );
@@ -1553,7 +1671,18 @@ export default function ReplacementPage() {
                       <th className="py-3 px-3 w-12 text-center">
                         <input
                           type="checkbox"
-                          checked={allTeacherSlots.length > 0 && selectedMultiKeys.length === allTeacherSlots.length}
+                          checked={(() => {
+                            const regularSlots = allTeacherSlots.filter(s => Boolean(s.class?.trim()));
+                            const targetSlots = regularSlots.length > 0 ? regularSlots : allTeacherSlots;
+                            return (
+                              targetSlots.length > 0 &&
+                              targetSlots.every(s =>
+                                selectedMultiKeys.includes(
+                                  `${s.day}-${s.time}-${s.timeEnd}-${s.subject}-${s.class}`
+                                )
+                              )
+                            );
+                          })()}
                           onChange={(e) => {
                             if (e.target.checked) {
                               selectAllTeacherSlots();
@@ -1661,7 +1790,7 @@ export default function ReplacementPage() {
                     </h2>
                     {totalCollisionsCount === 0 ? (
                       <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 shadow-2xs px-2.5 py-0.5 rounded-full inline-flex items-center gap-1">
-                        ✓ Bebas Pertembungan
+                        ✓ Bebas Konflik (Pensyarah, Pelajar & Bilik)
                       </span>
                     ) : (
                       <span className="text-[11px] font-bold text-rose-700 bg-rose-50 shadow-2xs px-2.5 py-0.5 rounded-full inline-flex items-center gap-1">
@@ -1764,15 +1893,26 @@ export default function ReplacementPage() {
                         </div>
 
                         {hasConflict ? (
-                          <span className="text-[11px] font-bold text-rose-700 bg-rose-100 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1">
-                            <span>⚠️ {collisions[0]}</span>
+                          <span className="text-[11px] font-bold text-rose-700 bg-rose-100 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 shrink-0">
+                            <span>⚠️ {collisions.length} Konflik</span>
                           </span>
                         ) : (
-                          <span className="text-[11px] font-bold text-emerald-700 bg-emerald-100/80 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1">
-                            <span>✓ Bebas Pertembungan</span>
+                          <span className="text-[11px] font-bold text-emerald-700 bg-emerald-100/80 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 shrink-0">
+                            <span>✓ Bebas Konflik (Pensyarah, Pelajar & Bilik)</span>
                           </span>
                         )}
                       </div>
+
+                      {hasConflict && (
+                        <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200/80 text-[11px] text-rose-800 space-y-1">
+                          <div className="font-bold text-rose-900">Sebab Pertembungan Dikesan:</div>
+                          <ul className="list-disc list-inside space-y-0.5">
+                            {collisions.map((reason, rIdx) => (
+                              <li key={rIdx}>{reason}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
 
                       {/* Quick Suggestions Chips Across Different Days */}
                       {plan.suggestions && plan.suggestions.length > 0 && (
@@ -1857,9 +1997,18 @@ export default function ReplacementPage() {
                             onChange={e => updateMultiPlanField(key, 'durationHours', Number(e.target.value))}
                             className="w-full h-9 px-3 bg-white border border-slate-200 rounded-lg text-xs font-medium text-slate-900 focus:outline-none focus:border-slate-400 cursor-pointer"
                           >
-                            <option value={1}>1 Jam ({formatTime(plan.targetTimeStart)} - {formatTime(`${String(parseInt(plan.targetTimeStart.slice(0, 2), 10) + 1).padStart(2, '0')}:00`)})</option>
-                            <option value={2}>2 Jam ({formatTime(plan.targetTimeStart)} - {formatTime(`${String(parseInt(plan.targetTimeStart.slice(0, 2), 10) + 2).padStart(2, '0')}:00`)})</option>
-                            <option value={3}>3 Jam ({formatTime(plan.targetTimeStart)} - {formatTime(`${String(parseInt(plan.targetTimeStart.slice(0, 2), 10) + 3).padStart(2, '0')}:00`)})</option>
+                            {[1, 2, 3].map(dur => {
+                              const clampedPeriod = Math.min(plan.targetPeriod, 11 - dur);
+                              const startHour = clampedPeriod + 7;
+                              const endHour = startHour + dur;
+                              const startStr = `${String(startHour).padStart(2, '0')}:00`;
+                              const endStr = `${String(endHour).padStart(2, '0')}:00`;
+                              return (
+                                <option key={dur} value={dur}>
+                                  {dur} Jam ({formatTime(startStr)} - {formatTime(endStr)})
+                                </option>
+                              );
+                            })}
                           </select>
                         </div>
 
@@ -1930,8 +2079,28 @@ export default function ReplacementPage() {
                     Langkah 4: Pratonton Visual Matriks Jadual Ganti
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Paparan visual di mana semua kelas ganti yang dirancang diletakkan pada grid mingguan.
+                    Paparan gabungan jadual asal pensyarah dan semua kelas ganti yang dirancang pada grid mingguan.
                   </p>
+                </div>
+
+                {/* Compact Legend */}
+                <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 border border-slate-200/80">
+                    <span className="w-2 h-2 rounded-full bg-slate-400" />
+                    <span>Jadual Asal</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-50 text-sky-800 border border-sky-200/80">
+                    <span className="w-2 h-2 rounded-full bg-[#3f8ceb]" />
+                    <span>Kelas Ganti Baharu</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200/80">
+                    <span className="w-2 h-2 rounded-full bg-amber-500" />
+                    <span>Solat Jumaat</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-50 text-rose-800 border border-rose-200/80">
+                    <span className="w-2 h-2 rounded-full bg-rose-500" />
+                    <span>Konflik</span>
+                  </span>
                 </div>
               </div>
 
@@ -1961,6 +2130,41 @@ export default function ReplacementPage() {
                   </thead>
                   <tbody>
                     {DAYS.map(day => {
+                      const plannedOnDay = selectedMultiKeys
+                        .map((k, i) => ({ item: multiPlans[k], idx: i + 1 }))
+                        .filter((entry): entry is { item: MultiPlannedSlotItem; idx: number } =>
+                          Boolean(entry.item && entry.item.targetDay === day)
+                        )
+                        .map(entry => {
+                          const startP = Math.max(1, Math.min(10, entry.item.targetPeriod));
+                          const dur = Math.max(1, Math.min(11 - startP, entry.item.durationHours || 1));
+                          return {
+                            ...entry,
+                            startP,
+                            endP: startP + dur - 1,
+                          };
+                        });
+
+                      const existingOnDay = (teacher?.slots || [])
+                        .filter(s => s.day.toLowerCase() === day.toLowerCase())
+                        .map(slot => {
+                          const sMin = timeToMinutes(slot.time);
+                          const eMin = timeToMinutes(slot.timeEnd || slot.time);
+                          const startP = Math.max(1, Math.min(10, Math.floor(sMin / 60) - 7));
+                          const dur = Math.max(1, Math.min(11 - startP, Math.round((eMin - sMin) / 60) || 1));
+                          return {
+                            slot,
+                            startP,
+                            endP: startP + dur - 1,
+                          };
+                        });
+
+                      const getAtPeriod = (periodNum: number) => ({
+                        planned: plannedOnDay.filter(x => x.startP <= periodNum && periodNum <= x.endP),
+                        existing: existingOnDay.filter(x => x.startP <= periodNum && periodNum <= x.endP),
+                        isPrayer: day === 'Friday' && periodNum >= 5 && periodNum <= 7,
+                      });
+
                       let nextAvailableP = 1;
 
                       return (
@@ -1976,15 +2180,14 @@ export default function ReplacementPage() {
 
                           {PERIODS.map(p => {
                             if (p.period < nextAvailableP) {
-                              return null; // Covered by previous colSpan
+                              return null;
                             }
 
-                            // Find plan starting at this period
-                            const startingItem = Object.values(multiPlans).find(
-                              item => item.targetDay === day && item.targetPeriod === p.period
-                            );
+                            const atP = getAtPeriod(p.period);
+                            const isEmpty =
+                              atP.planned.length === 0 && atP.existing.length === 0 && !atP.isPrayer;
 
-                            if (!startingItem) {
+                            if (isEmpty) {
                               nextAvailableP = p.period + 1;
                               return (
                                 <td key={p.period} className="p-0 align-top">
@@ -1995,54 +2198,211 @@ export default function ReplacementPage() {
                               );
                             }
 
-                            const span = Math.max(1, Math.min(11 - p.period, startingItem.durationHours || 1));
-                            nextAvailableP = p.period + span;
+                            // Case A: Single clean replacement slot starting at p with zero overlap across its full span
+                            if (
+                              atP.planned.length === 1 &&
+                              atP.existing.length === 0 &&
+                              !atP.isPrayer &&
+                              atP.planned[0].startP === p.period
+                            ) {
+                              const singlePlan = atP.planned[0];
+                              let canSpan = true;
+                              for (let q = singlePlan.startP; q <= singlePlan.endP; q += 1) {
+                                const atQ = getAtPeriod(q);
+                                if (atQ.planned.length !== 1 || atQ.existing.length > 0 || atQ.isPrayer) {
+                                  canSpan = false;
+                                  break;
+                                }
+                              }
+                              if (canSpan) {
+                                const span = singlePlan.endP - singlePlan.startP + 1;
+                                nextAvailableP = p.period + span;
+                                const hasConflict =
+                                  (multiPlanCollisions[singlePlan.item.key] || []).length > 0;
+                                const roomBadge = parseRoomBadge(singlePlan.item.targetRoom);
 
-                            const idx = selectedMultiKeys.indexOf(startingItem.key) + 1;
-                            const hasConflict = (multiPlanCollisions[startingItem.key] || []).length > 0;
-                            const roomBadge = parseRoomBadge(startingItem.targetRoom);
+                                return (
+                                  <td key={p.period} colSpan={span} className="p-0 align-top">
+                                    <div
+                                      className={`rounded-xl p-2 sm:p-2.5 min-h-[86px] sm:min-h-[92px] h-full shadow-2xs border flex flex-col justify-between transition-all ${
+                                        hasConflict
+                                          ? 'bg-rose-50 border-rose-300 text-rose-950'
+                                          : 'bg-sky-50/70 border-sky-200/80 text-slate-900 hover:shadow-md'
+                                      }`}
+                                    >
+                                      <div className="flex items-center justify-between gap-1">
+                                        <span className="text-[9.5px] font-extrabold bg-[#3f8ceb] text-white px-1.5 py-0.5 rounded leading-none">
+                                          #{singlePlan.idx}
+                                        </span>
+                                        <span
+                                          className="text-[9.5px] font-bold text-slate-700 truncate"
+                                          title={singlePlan.item.sourceSlot.class}
+                                        >
+                                          {singlePlan.item.sourceSlot.class}
+                                        </span>
+                                        {span > 1 && (
+                                          <span className="text-[8.5px] font-extrabold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200/60 leading-none">
+                                            {span}J
+                                          </span>
+                                        )}
+                                      </div>
+
+                                      <div
+                                        className="font-bold text-[10px] sm:text-[11px] leading-snug line-clamp-2 break-words my-0.5"
+                                        title={singlePlan.item.sourceSlot.subject}
+                                      >
+                                        {singlePlan.item.sourceSlot.subject}
+                                      </div>
+
+                                      <div className="flex items-center justify-between gap-1">
+                                        <span
+                                          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[9px] sm:text-[9.5px] font-bold shadow-2xs ${roomBadge.bgClass} ${roomBadge.textClass} max-w-full leading-tight`}
+                                        >
+                                          <img
+                                            src={roomBadge.iconUrl}
+                                            alt=""
+                                            className="w-3 h-3 object-contain shrink-0 inline-block"
+                                          />
+                                          <span className="truncate">{roomBadge.code}</span>
+                                        </span>
+
+                                        {hasConflict && (
+                                          <span className="text-[8.5px] font-bold text-rose-700 bg-rose-100 shadow-2xs px-1.5 py-0.5 rounded shrink-0">
+                                            ⚠️ Konflik
+                                          </span>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </td>
+                                );
+                              }
+                            }
+
+                            // Case B: Single clean existing teacher slot starting at p with zero overlap
+                            if (
+                              atP.planned.length === 0 &&
+                              atP.existing.length === 1 &&
+                              !atP.isPrayer &&
+                              atP.existing[0].startP === p.period
+                            ) {
+                              const singleExisting = atP.existing[0];
+                              let canSpan = true;
+                              for (let q = singleExisting.startP; q <= singleExisting.endP; q += 1) {
+                                const atQ = getAtPeriod(q);
+                                if (atQ.planned.length > 0 || atQ.existing.length !== 1 || atQ.isPrayer) {
+                                  canSpan = false;
+                                  break;
+                                }
+                              }
+                              if (canSpan) {
+                                const span = singleExisting.endP - singleExisting.startP + 1;
+                                nextAvailableP = p.period + span;
+                                const roomBadge = parseRoomBadge(singleExisting.slot.classroom);
+
+                                return (
+                                  <td key={p.period} colSpan={span} className="p-0 align-top">
+                                    <div className="rounded-xl p-2 sm:p-2.5 min-h-[86px] sm:min-h-[92px] h-full bg-slate-100/80 border border-slate-200/80 text-slate-600 flex flex-col justify-between">
+                                      <div className="flex items-center justify-between gap-1">
+                                        <span className="text-[8.5px] font-bold uppercase tracking-wide bg-slate-200/80 text-slate-600 px-1.5 py-0.5 rounded leading-none">
+                                          Asal
+                                        </span>
+                                        {singleExisting.slot.class && (
+                                          <span
+                                            className="text-[9px] font-semibold text-slate-500 truncate"
+                                            title={singleExisting.slot.class}
+                                          >
+                                            {singleExisting.slot.class}
+                                          </span>
+                                        )}
+                                      </div>
+                                      <div
+                                        className="font-semibold text-[10px] text-slate-700 leading-snug line-clamp-2 break-words my-0.5"
+                                        title={singleExisting.slot.subject}
+                                      >
+                                        {singleExisting.slot.subject}
+                                      </div>
+                                      <div>
+                                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white/80 text-slate-500 text-[9px] font-semibold max-w-full truncate">
+                                          {roomBadge.code}
+                                        </span>
+                                      </div>
+                                    </div>
+                                  </td>
+                                );
+                              }
+                            }
+
+                            // Case C: Clean Friday Solat Jumaat break (W5-7)
+                            if (day === 'Friday' && p.period === 5) {
+                              let cleanPrayer = true;
+                              for (let q = 5; q <= 7; q += 1) {
+                                const atQ = getAtPeriod(q);
+                                if (atQ.planned.length > 0 || atQ.existing.length > 0) {
+                                  cleanPrayer = false;
+                                  break;
+                                }
+                              }
+                              if (cleanPrayer) {
+                                nextAvailableP = 8;
+                                return (
+                                  <td key={p.period} colSpan={3} className="p-0 align-top">
+                                    <div className="rounded-xl p-2 sm:p-2.5 min-h-[86px] sm:min-h-[92px] h-full bg-amber-50/70 border border-amber-200/80 text-amber-800 flex flex-col items-center justify-center text-center">
+                                      <span className="text-[11px] font-bold">Solat Jumaat</span>
+                                      <span className="text-[9.5px] text-amber-700 mt-0.5">
+                                        12:00 PM – 3:00 PM (Waktu Rehat)
+                                      </span>
+                                    </div>
+                                  </td>
+                                );
+                              }
+                            }
+
+                            // Case D: Overlap / Collision / Partial cell (render 1 column showing all items)
+                            nextAvailableP = p.period + 1;
+                            const cellHasCollision =
+                              atP.planned.length > 1 ||
+                              (atP.planned.length > 0 && (atP.existing.length > 0 || atP.isPrayer)) ||
+                              atP.planned.some(pl => (multiPlanCollisions[pl.item.key] || []).length > 0);
 
                             return (
-                              <td key={p.period} colSpan={span} className="p-0 align-top">
+                              <td key={p.period} className="p-0 align-top">
                                 <div
-                                  className={`rounded-xl p-2 sm:p-2.5 min-h-[86px] sm:min-h-[92px] h-full shadow-2xs border flex flex-col justify-between transition-all ${
-                                    hasConflict
-                                      ? 'bg-rose-50 border-rose-300 text-rose-950'
-                                      : 'bg-sky-50/70 border-sky-200/80 text-slate-900 hover:shadow-md'
+                                  className={`rounded-xl p-1.5 min-h-[86px] sm:min-h-[92px] h-full border flex flex-col gap-1 justify-center ${
+                                    cellHasCollision
+                                      ? 'bg-rose-50 border-rose-300 text-rose-900'
+                                      : atP.isPrayer
+                                      ? 'bg-amber-50/70 border-amber-200/80 text-amber-800'
+                                      : 'bg-slate-100/80 border-slate-200/80 text-slate-700'
                                   }`}
                                 >
-                                  <div className="flex items-center justify-between gap-1">
-                                    <span className="text-[9.5px] font-extrabold bg-[#3f8ceb] text-white px-1.5 py-0.5 rounded leading-none">
-                                      #{idx}
-                                    </span>
-                                    <span className="text-[9.5px] font-bold text-slate-700 truncate" title={startingItem.sourceSlot.class}>
-                                      {startingItem.sourceSlot.class}
-                                    </span>
-                                    {span > 1 && (
-                                      <span className="text-[8.5px] font-extrabold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200/60 leading-none">
-                                        {span}J
-                                      </span>
-                                    )}
-                                  </div>
-
-                                  <div className="font-bold text-[10px] sm:text-[11px] leading-snug line-clamp-2 break-words my-0.5" title={startingItem.sourceSlot.subject}>
-                                    {startingItem.sourceSlot.subject}
-                                  </div>
-
-                                  <div className="flex items-center justify-between gap-1">
-                                    <span
-                                      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[9px] sm:text-[9.5px] font-bold shadow-2xs ${roomBadge.bgClass} ${roomBadge.textClass} max-w-full leading-tight`}
+                                  {atP.planned.map(pl => (
+                                    <div
+                                      key={pl.item.key}
+                                      className="px-1.5 py-0.5 rounded bg-sky-100/90 text-sky-950 text-[9px] font-bold truncate"
+                                      title={`#${pl.idx} ${pl.item.sourceSlot.class} — ${pl.item.sourceSlot.subject}`}
                                     >
-                                      <img src={roomBadge.iconUrl} alt="" className="w-3 h-3 object-contain shrink-0 inline-block" />
-                                      <span className="truncate">{roomBadge.code}</span>
-                                    </span>
-
-                                    {hasConflict && (
-                                      <span className="text-[8.5px] font-bold text-rose-700 bg-rose-100 shadow-2xs px-1.5 py-0.5 rounded shrink-0">
-                                        ⚠️ Konflik
-                                      </span>
-                                    )}
-                                  </div>
+                                      #{pl.idx} {pl.item.sourceSlot.class}
+                                    </div>
+                                  ))}
+                                  {atP.existing.map((ex, eIdx) => (
+                                    <div
+                                      key={eIdx}
+                                      className="px-1.5 py-0.5 rounded bg-slate-200/90 text-slate-700 text-[9px] font-semibold truncate"
+                                      title={`Asal: ${ex.slot.subject} (${ex.slot.class || 'Tiada kelas'})`}
+                                    >
+                                      Asal: {ex.slot.class || ex.slot.subject}
+                                    </div>
+                                  ))}
+                                  {atP.isPrayer && (
+                                    <div className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[9px] font-bold text-center">
+                                      Solat Jumaat
+                                    </div>
+                                  )}
+                                  {cellHasCollision && (
+                                    <div className="text-[8.5px] font-extrabold text-rose-700 text-center">
+                                      ⚠️ Konflik
+                                    </div>
+                                  )}
                                 </div>
                               </td>
                             );

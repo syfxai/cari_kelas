@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { calculateSmartMultiDistribution, ensureCloudDbLoaded } from '@/lib/timetableService';
+import {
+  calculateSmartMultiDistribution,
+  ensureCloudDbLoaded,
+  getClassSchedulesForSlots,
+} from '@/lib/timetableService';
 import type { TimetableSlot } from '@/lib/types';
 
 export async function POST(request: NextRequest) {
@@ -17,10 +21,12 @@ export async function POST(request: NextRequest) {
     const semester = request.nextUrl.searchParams.get('semester') || request.cookies.get('kptm_semester')?.value || 'current';
     await ensureCloudDbLoaded(semester);
     const distribution = calculateSmartMultiDistribution(teacher, slots, semester);
+    const classSchedules = getClassSchedulesForSlots(slots, semester);
 
     return NextResponse.json({
       success: true,
       data: distribution,
+      classSchedules,
       semester,
     });
   } catch (error) {

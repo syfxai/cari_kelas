@@ -10,7 +10,7 @@ export interface TimetableSlot {
 }
 
 export interface ReplacementReason {
-  type: 'class' | 'teacher' | 'classroom';
+  type: 'class' | 'teacher' | 'classroom' | 'break';
   message: string;
   slot: TimetableSlot;
 }
@@ -153,4 +153,5 @@ export interface MultiPlannedSlotItem {
   suggestions: SmartSuggestionOption[];
   availableRooms?: RoomOption[];
   loadingRooms?: boolean;
+  noFreeSlot?: boolean;
 }

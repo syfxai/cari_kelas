@@ -154,6 +154,14 @@ export function roomCategory(name: string): string {
   return 'other';
 }
 
+export function isFridayPrayerOverlap(day: string, timeStart: string, timeEnd?: string): boolean {
+  if (day.toLowerCase() !== 'friday') return false;
+  const startMin = timeToMinutes(timeStart);
+  const endMin = timeToMinutes(timeEnd || timeStart);
+  // Friday Solat Jumaat break: 12:00 PM (720) – 3:00 PM (900)
+  return startMin < 900 && endMin > 720;
+}
+
 // Cached normalized database in memory for each semester
 const cachedDbs: Record<string, RawTimetableDatabase> = {};
 
@@ -278,7 +286,7 @@ export function getClassesList(semesterId: string = 'current'): { id: string; na
 export function getClassByName(name: string, semesterId: string = 'current'): ClassData | null {
   const db = getTimetableDb(semesterId);
   const lower = name.toLowerCase().trim();
-  const exact = db.classes.find(c => c.name.toLowerCase() === lower);
+  const exact = db.classes.find(c => c.name.trim().toLowerCase() === lower);
   if (exact) return exact;
   return db.classes.find(c => c.name.toLowerCase().includes(lower)) || null;
 }
@@ -375,8 +383,8 @@ export function calculateReplacementOptions(
 ): ReplacementResult {
   const db = getTimetableDb(semesterId);
 
-  const teacher = db.teachers.find(t => t.name.toLowerCase() === req.teacher.toLowerCase());
-  const selectedClass = db.classes.find(c => c.name.toLowerCase() === req.class_name.toLowerCase());
+  const teacher = db.teachers.find(t => t.name.trim().toLowerCase() === req.teacher.trim().toLowerCase());
+  const selectedClass = db.classes.find(c => c.name.trim().toLowerCase() === req.class_name.trim().toLowerCase());
 
   if (!teacher) {
     throw new Error(`Pensyarah '${req.teacher}' tidak dijumpai.`);
@@ -479,6 +487,21 @@ export function calculateReplacementOptions(
     const teacherConflicts = matchingSlots(teacher.slots, day, cand);
 
     const reasons: ReplacementReason[] = [];
+    if (isFridayPrayerOverlap(day, cand.time, cand.timeEnd)) {
+      reasons.push({
+        type: 'break',
+        message: 'Waktu Rehat / Solat Jumaat (12:00 PM – 3:00 PM).',
+        slot: {
+          day,
+          time: '12:00',
+          timeEnd: '15:00',
+          subject: 'Solat Jumaat',
+          teacher: '',
+          classroom: '',
+          class: '',
+        },
+      });
+    }
     if (classConflicts.length > 0) {
       reasons.push({
         type: 'class',
@@ -541,6 +564,32 @@ export function calculateReplacementOptions(
   };
 }
 
+export function getClassSchedulesForSlots(
+  selectedSlots: TimetableSlot[],
+  semesterId: string = 'current'
+): Record<string, TimetableSlot[]> {
+  const db = getTimetableDb(semesterId);
+  const result: Record<string, TimetableSlot[]> = {};
+
+  for (const slot of selectedSlots) {
+    const classNames = (slot.class || '')
+      .split(',')
+      .map(c => c.trim())
+      .filter(Boolean);
+
+    for (const cn of classNames) {
+      const normKey = cn.toLowerCase();
+      if (result[normKey]) continue;
+      const found = db.classes.find(c => c.name.trim().toLowerCase() === normKey);
+      if (found) {
+        result[normKey] = found.slots;
+      }
+    }
+  }
+
+  return result;
+}
+
 // 5. Calculate Smart Multi-Class Replacement Distribution
 export function calculateSmartMultiDistribution(
   teacherName: string,
@@ -548,13 +597,10 @@ export function calculateSmartMultiDistribution(
   semesterId: string = 'current'
 ): Record<string, MultiPlannedSlotItem> {
   const db = getTimetableDb(semesterId);
-  const teacher = db.teachers.find(t => t.name.toLowerCase() === teacherName.toLowerCase().trim());
+  const teacher = db.teachers.find(t => t.name.trim().toLowerCase() === teacherName.toLowerCase().trim());
   if (!teacher || selectedSlots.length === 0) return {};
 
   const daysToCheck = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
-  const batchKeys = new Set(
-    selectedSlots.map(s => `${s.day}-${s.time}-${s.timeEnd}-${s.subject}-${s.class}`)
-  );
 
   interface SlotCandidatePool {
     key: string;
@@ -564,12 +610,47 @@ export function calculateSmartMultiDistribution(
     candidates: SmartSuggestionOption[];
   }
 
+  interface AssignedEntry {
+    key: string;
+    day: string;
+    timeStart: string;
+    timeEnd: string;
+    roomName: string;
+    candidate: SmartSuggestionOption;
+  }
+
+  const scoreCandidate = (
+    cand: SmartSuggestionOption,
+    sourceSlot: TimetableSlot,
+    used: AssignedEntry[]
+  ): number => {
+    let score = 0;
+    const dayCount = used.filter(u => u.day === cand.day).length;
+    score += dayCount * 100; // Spread across different days
+    if (cand.day === sourceSlot.day) score += 25; // Prefer another day
+    if (cand.day === 'Friday' && timeToMinutes(cand.timeStart) >= 900) score += 60; // Deprioritize Fri late afternoon
+    if (cand.period >= 9) score += 40; // Deprioritize late 4-6 PM
+    score += Math.abs(cand.period - 3) * 5;
+    const origRoomNorm = (sourceSlot.classroom || '').trim().toLowerCase();
+    if (origRoomNorm && (cand.availableRooms || []).some(r => r.name.trim().toLowerCase() === origRoomNorm)) {
+      score -= 8;
+    }
+    score -= Math.min(cand.availableMatchingRoomsCount, 10);
+    return score;
+  };
+
   const poolList: SlotCandidatePool[] = [];
 
   selectedSlots.forEach(s => {
     const key = `${s.day}-${s.time}-${s.timeEnd}-${s.subject}-${s.class}`;
     let origCat = roomCategory(s.classroom || '');
-    if (origCat === 'other' && (s.subject.toUpperCase().includes('LAB') || s.subject.toUpperCase().includes('KOMPUTER') || s.subject.toUpperCase().includes('MG') || s.subject.toUpperCase().includes('SB'))) {
+    if (
+      origCat === 'other' &&
+      (s.subject.toUpperCase().includes('LAB') ||
+        s.subject.toUpperCase().includes('KOMPUTER') ||
+        s.subject.toUpperCase().includes('MG') ||
+        s.subject.toUpperCase().includes('SB'))
+    ) {
       origCat = 'lab';
     }
     const diff = (timeToMinutes(s.timeEnd || s.time) - timeToMinutes(s.time)) / 60;
@@ -577,76 +658,73 @@ export function calculateSmartMultiDistribution(
 
     const classNames = (s.class || '').split(',').map(c => c.trim()).filter(Boolean);
     const classObjs = classNames
-      .map(cn => db.classes.find(c => c.name.toLowerCase() === cn.toLowerCase()))
+      .map(cn => db.classes.find(c => c.name.trim().toLowerCase() === cn.toLowerCase()))
       .filter(Boolean) as ClassData[];
+    const isNoRoomSlot = !(s.classroom || '').trim() && classNames.length === 0;
+    const sourceClassroomNorm = (s.classroom || '').trim().toLowerCase();
 
     const candidates: SmartSuggestionOption[] = [];
 
     daysToCheck.forEach(d => {
-      const daySlots = [
-        ['08:00', '09:00'],
-        ['09:00', '10:00'],
-        ['10:00', '11:00'],
-        ['11:00', '12:00'],
-        ['12:00', '13:00'],
-        ['13:00', '14:00'],
-        ['14:00', '15:00'],
-        ['15:00', '16:00'],
-        ['16:00', '17:00'],
-        ['17:00', '18:00'],
-      ];
+      const daySlots = DAY_BASE_SLOTS[d] || DAY_BASE_SLOTS.Monday;
 
       for (let i = 0; i <= daySlots.length - duration; i++) {
         const start = daySlots[i][0];
         const end = daySlots[i + duration - 1][1];
         const cand = { time: start, timeEnd: end };
 
-        // Exclude Friday Mentor Mentee 10:00-12:00
-        if (d === 'Friday' && timeToMinutes(start) < 720 && timeToMinutes(end) > 600) {
+        // Exclude Friday Solat Jumaat break (12:00 - 15:00)
+        if (isFridayPrayerOverlap(d, start, end)) {
           continue;
         }
 
-        // 1. Teacher conflict check (excluding any slots in the replacement batch)
-        const tConf = teacher.slots.some(ts => {
-          const k = `${ts.day}-${ts.time}-${ts.timeEnd}-${ts.subject}-${ts.class}`;
-          if (batchKeys.has(k)) return false;
-          return ts.day === d && slotsOverlap(ts, cand);
-        });
-        if (tConf) continue;
-
-        // 2. Student class conflict check (excluding any slots in the replacement batch)
-        let cConf = false;
-        for (const co of classObjs) {
-          const hasClash = co.slots.some(cs => {
-            const k = `${cs.day}-${cs.time}-${cs.timeEnd}-${cs.subject}-${cs.class}`;
-            if (batchKeys.has(k)) return false;
-            if (cs.day === s.day && cs.time === s.time && cs.subject === s.subject) return false;
-            return cs.day === d && slotsOverlap(cs, cand);
-          });
-          if (hasClash) {
-            cConf = true;
-            break;
-          }
+        // 1. Check ALL teacher slots (replacement runs on top of existing weekly timetable)
+        if (matchingSlots(teacher.slots, d, cand).length > 0) {
+          continue;
         }
-        if (cConf) continue;
 
-        // 3. Find matching rooms of the same category
-        const freeMatchingRooms = db.rooms.filter(r => {
-          const cat = roomCategory(r.name);
-          const match = origCat === 'online' ? cat === 'online' : cat === origCat;
-          if (!match) return false;
-          return !r.slots.some(rs => {
-            const k = `${rs.day}-${rs.time}-${rs.timeEnd}-${rs.subject}-${rs.class}`;
-            if (batchKeys.has(k)) return false;
-            return rs.day === d && slotsOverlap(rs, cand);
+        // 2. Check ALL student class slots
+        const hasClassClash = classObjs.some(co => matchingSlots(co.slots, d, cand).length > 0);
+        if (hasClassClash) {
+          continue;
+        }
+
+        const pStart = i + 1;
+        const pEnd = i + duration;
+        const pLabel = pStart === pEnd ? `Waktu ${pStart}` : `Waktu ${pStart}–${pEnd}`;
+
+        if (isNoRoomSlot) {
+          candidates.push({
+            day: d,
+            period: pStart,
+            timeStart: start,
+            timeEnd: end,
+            durationHours: duration,
+            periodLabel: pLabel,
+            roomName: 'Tiada Bilik',
+            roomCategory: origCat,
+            availableMatchingRoomsCount: 1,
+            availableRooms: [],
           });
-        });
+          continue;
+        }
+
+        // 3. Find matching free rooms of the same category
+        const freeMatchingRooms = db.rooms
+          .filter(r => {
+            const cat = roomCategory(r.name);
+            const match = origCat === 'online' ? cat === 'online' : cat === origCat;
+            if (!match) return false;
+            return matchingSlots(r.slots, d, cand).length === 0;
+          })
+          .sort((a, b) => {
+            const aIsOrig = sourceClassroomNorm && a.name.trim().toLowerCase() === sourceClassroomNorm ? 0 : 1;
+            const bIsOrig = sourceClassroomNorm && b.name.trim().toLowerCase() === sourceClassroomNorm ? 0 : 1;
+            if (aIsOrig !== bIsOrig) return aIsOrig - bIsOrig;
+            return a.name.localeCompare(b.name);
+          });
 
         if (freeMatchingRooms.length > 0) {
-          const pStart = i + 1;
-          const pEnd = i + duration;
-          const pLabel = pStart === pEnd ? `Waktu ${pStart}` : `Waktu ${pStart}–${pEnd}`;
-
           candidates.push({
             day: d,
             period: pStart,
@@ -677,107 +755,176 @@ export function calculateSmartMultiDistribution(
     });
   });
 
-  // Assign optimal non-overlapping distribution
-  const usedAssignments: { day: string; timeStart: string; timeEnd: string; roomName: string }[] = [];
+  // MRV (fewest candidates first) + bounded backtracking solver
+  const orderedPools = [...poolList].sort((a, b) => a.candidates.length - b.candidates.length);
+  const solvablePools = orderedPools.filter(p => p.candidates.length > 0);
+
+  const MAX_STEPS = 5000;
+  let steps = 0;
+  let bestAssignmentMap = new Map<string, AssignedEntry>();
+  const currentUsed: AssignedEntry[] = [];
+
+  const backtrack = (pos: number): boolean => {
+    if (currentUsed.length > bestAssignmentMap.size) {
+      bestAssignmentMap = new Map(currentUsed.map(entry => [entry.key, entry]));
+    }
+    if (pos === solvablePools.length) {
+      return true;
+    }
+    if (steps >= MAX_STEPS) {
+      return false;
+    }
+
+    const pool = solvablePools[pos];
+    const sortedCands = [...pool.candidates].sort(
+      (a, b) => scoreCandidate(a, pool.sourceSlot, currentUsed) - scoreCandidate(b, pool.sourceSlot, currentUsed)
+    );
+
+    for (const cand of sortedCands) {
+      steps += 1;
+      if (steps > MAX_STEPS) break;
+
+      const timeClash = currentUsed.some(
+        ua =>
+          ua.day === cand.day &&
+          slotsOverlap(
+            { time: ua.timeStart, timeEnd: ua.timeEnd },
+            { time: cand.timeStart, timeEnd: cand.timeEnd }
+          )
+      );
+      if (timeClash) continue;
+
+      let chosenRoom = cand.roomName;
+      if (cand.availableRooms && cand.availableRooms.length > 0) {
+        const freeRoom = cand.availableRooms.find(
+          r =>
+            !currentUsed.some(
+              ua =>
+                ua.day === cand.day &&
+                ua.roomName === r.name &&
+                slotsOverlap(
+                  { time: ua.timeStart, timeEnd: ua.timeEnd },
+                  { time: cand.timeStart, timeEnd: cand.timeEnd }
+                )
+            )
+        );
+        if (!freeRoom) continue;
+        chosenRoom = freeRoom.name;
+      }
+
+      const assignedCandidate: SmartSuggestionOption = {
+        ...cand,
+        roomName: chosenRoom,
+      };
+      const entry: AssignedEntry = {
+        key: pool.key,
+        day: cand.day,
+        timeStart: cand.timeStart,
+        timeEnd: cand.timeEnd,
+        roomName: chosenRoom,
+        candidate: assignedCandidate,
+      };
+
+      currentUsed.push(entry);
+      if (backtrack(pos + 1)) {
+        return true;
+      }
+      currentUsed.pop();
+    }
+
+    return false;
+  };
+
+  backtrack(0);
+
+  const finalChosenMap = new Map<string, { candidate: SmartSuggestionOption; noFreeSlot: boolean }>();
+  const finalUsedEntries: AssignedEntry[] = Array.from(bestAssignmentMap.values());
+
+  poolList.forEach(pool => {
+    const solved = bestAssignmentMap.get(pool.key);
+    if (solved) {
+      finalChosenMap.set(pool.key, { candidate: solved.candidate, noFreeSlot: false });
+      return;
+    }
+
+    if (pool.candidates.length > 0) {
+      const sorted = [...pool.candidates].sort(
+        (a, b) =>
+          scoreCandidate(a, pool.sourceSlot, finalUsedEntries) -
+          scoreCandidate(b, pool.sourceSlot, finalUsedEntries)
+      );
+      const fallbackCand = { ...sorted[0] };
+      finalChosenMap.set(pool.key, { candidate: fallbackCand, noFreeSlot: false });
+      finalUsedEntries.push({
+        key: pool.key,
+        day: fallbackCand.day,
+        timeStart: fallbackCand.timeStart,
+        timeEnd: fallbackCand.timeEnd,
+        roomName: fallbackCand.roomName,
+        candidate: fallbackCand,
+      });
+      return;
+    }
+
+    const sourceStartMin = timeToMinutes(pool.sourceSlot.time);
+    const sourceStartPeriod = Math.max(1, Math.min(10, Math.floor(sourceStartMin / 60) - 7));
+    const sourceEndPeriod = Math.min(10, sourceStartPeriod + pool.durationHours - 1);
+    const sourceLabel =
+      sourceStartPeriod === sourceEndPeriod
+        ? `Waktu ${sourceStartPeriod}`
+        : `Waktu ${sourceStartPeriod}–${sourceEndPeriod}`;
+
+    finalChosenMap.set(pool.key, {
+      candidate: {
+        day: pool.sourceSlot.day,
+        period: sourceStartPeriod,
+        timeStart: normalizeTimeStr(pool.sourceSlot.time),
+        timeEnd: normalizeTimeStr(pool.sourceSlot.timeEnd || pool.sourceSlot.time),
+        durationHours: pool.durationHours,
+        periodLabel: sourceLabel,
+        roomName: pool.sourceSlot.classroom || 'Tiada Bilik',
+        roomCategory: pool.origCat,
+        availableMatchingRoomsCount: 0,
+        availableRooms: [],
+      },
+      noFreeSlot: true,
+    });
+  });
+
   const resultMap: Record<string, MultiPlannedSlotItem> = {};
 
   poolList.forEach(pool => {
-    // Generate up to 1 best suggestion per available day for quick suggestion chips
-    const daySuggestionMap: Record<string, SmartSuggestionOption> = {};
-    pool.candidates.forEach(c => {
-      if (!daySuggestionMap[c.day]) {
-        daySuggestionMap[c.day] = c;
-      }
-    });
-    const suggestions = Object.values(daySuggestionMap);
+    const picked = finalChosenMap.get(pool.key)!;
+    const chosen = picked.candidate;
+    const otherUsed = finalUsedEntries.filter(u => u.key !== pool.key);
 
-    // Sort candidates:
-    // 1. Give bonus to days NOT yet used in this batch (spread across different days!)
-    // 2. Prefer days other than the source slot's original day
-    // 3. Prefer mid-morning / afternoon (period 2 to 7)
-    // 4. Prefer slots with higher room availability
-    const sortedCandidates = [...pool.candidates].sort((a, b) => {
-      const aDayCount = usedAssignments.filter(u => u.day === a.day).length;
-      const bDayCount = usedAssignments.filter(u => u.day === b.day).length;
-      if (aDayCount !== bDayCount) return aDayCount - bDayCount;
-
-      const aIsSourceDay = a.day === pool.sourceSlot.day ? 1 : 0;
-      const bIsSourceDay = b.day === pool.sourceSlot.day ? 1 : 0;
-      if (aIsSourceDay !== bIsSourceDay) return aIsSourceDay - bIsSourceDay;
-
-      const aPeriodDiff = Math.abs(a.period - 3);
-      const bPeriodDiff = Math.abs(b.period - 3);
-      if (aPeriodDiff !== bPeriodDiff) return aPeriodDiff - bPeriodDiff;
-
-      return b.availableMatchingRoomsCount - a.availableMatchingRoomsCount;
-    });
-
-    // Find first candidate that has 0 collision with previously assigned slots in this batch
-    let chosen = sortedCandidates.find(cand => {
-      const clash = usedAssignments.some(ua => {
-        if (ua.day !== cand.day) return false;
-        return slotsOverlap(
-          { time: ua.timeStart, timeEnd: ua.timeEnd },
-          { time: cand.timeStart, timeEnd: cand.timeEnd }
-        );
-      });
-      if (clash) return false;
-
-      // Ensure room is not occupied by another slot in batch at the same time
-      const roomClash = usedAssignments.some(ua => {
-        if (ua.day !== cand.day) return false;
-        const timeOverlap = slotsOverlap(
-          { time: ua.timeStart, timeEnd: ua.timeEnd },
-          { time: cand.timeStart, timeEnd: cand.timeEnd }
-        );
-        return timeOverlap && ua.roomName === cand.roomName;
-      });
-
-      if (roomClash) {
-        const altRoom = (cand.availableRooms || []).find(r => !usedAssignments.some(ua => {
-          if (ua.day !== cand.day) return false;
-          const timeOverlap = slotsOverlap(
-            { time: ua.timeStart, timeEnd: ua.timeEnd },
-            { time: cand.timeStart, timeEnd: cand.timeEnd }
-          );
-          return timeOverlap && ua.roomName === r.name;
-        }));
-        if (altRoom) {
-          cand.roomName = altRoom.name;
-          return true;
-        }
-        return false;
+    // Up to 1 suggestion per available day (Mon-Fri), always keeping chosen on its day when valid
+    const suggestions: SmartSuggestionOption[] = [];
+    for (const day of daysToCheck) {
+      if (!picked.noFreeSlot && chosen.day === day) {
+        suggestions.push(chosen);
+        continue;
       }
 
-      return true;
-    });
+      const dayCands = pool.candidates.filter(c => c.day === day);
+      if (dayCands.length === 0) continue;
 
-    if (!chosen && pool.candidates.length > 0) {
-      chosen = pool.candidates[0];
+      const nonOverlapping = dayCands.filter(
+        c =>
+          !otherUsed.some(
+            u =>
+              u.day === c.day &&
+              slotsOverlap({ time: u.timeStart, timeEnd: u.timeEnd }, { time: c.timeStart, timeEnd: c.timeEnd })
+          )
+      );
+      const poolForDay = nonOverlapping.length > 0 ? nonOverlapping : dayCands;
+      const bestForDay = [...poolForDay].sort(
+        (a, b) => scoreCandidate(a, pool.sourceSlot, otherUsed) - scoreCandidate(b, pool.sourceSlot, otherUsed)
+      )[0];
+      if (bestForDay) {
+        suggestions.push(bestForDay);
+      }
     }
-
-    if (!chosen) {
-      // Fallback
-      chosen = {
-        day: pool.sourceSlot.day === 'Wednesday' ? 'Tuesday' : 'Wednesday',
-        period: 2,
-        timeStart: '09:00',
-        timeEnd: pool.durationHours === 2 ? '11:00' : '10:00',
-        durationHours: pool.durationHours,
-        periodLabel: `Waktu 2`,
-        roomName: pool.sourceSlot.classroom || 'MAKMAL KOMPUTER 1-01',
-        roomCategory: pool.origCat,
-        availableMatchingRoomsCount: 1,
-        availableRooms: [],
-      };
-    }
-
-    usedAssignments.push({
-      day: chosen.day,
-      timeStart: chosen.timeStart,
-      timeEnd: chosen.timeEnd,
-      roomName: chosen.roomName,
-    });
 
     resultMap[pool.key] = {
       key: pool.key,
@@ -792,6 +939,7 @@ export function calculateSmartMultiDistribution(
       suggestions,
       availableRooms: chosen.availableRooms,
       loadingRooms: false,
+      noFreeSlot: picked.noFreeSlot,
     };
   });
 
