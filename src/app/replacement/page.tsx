@@ -598,13 +598,11 @@ export default function ReplacementPage() {
   };
 
   const selectAllTeacherSlots = () => {
-    const regularSlots = allTeacherSlots.filter(s => Boolean(s.class?.trim()));
-    const slotsToSelect = regularSlots.length > 0 ? regularSlots : allTeacherSlots;
-    const allKeys = slotsToSelect.map(
+    const allKeys = allTeacherSlots.map(
       s => `${s.day}-${s.time}-${s.timeEnd}-${s.subject}-${s.class}`
     );
     setSelectedMultiKeys(allKeys);
-    applySmartDistribution(slotsToSelect);
+    applySmartDistribution(allTeacherSlots);
   };
 
   const clearAllMultiSelections = () => {
@@ -847,8 +845,8 @@ export default function ReplacementPage() {
       });
 
       // 5. Check Friday Solat Jumaat & college end-of-day bound
-      if (planA.targetDay === 'Friday' && aStart < 900 && aEnd > 720) {
-        collisions[keyA].push('Waktu Solat Jumaat / Rehat (12:00 PM – 3:00 PM)');
+      if (planA.targetDay === 'Friday' && aStart < 840 && aEnd > 720) {
+        collisions[keyA].push('Waktu Solat Jumaat / Rehat (12:00 PM – 2:00 PM)');
       }
       if (aEnd > 1080) {
         collisions[keyA].push('Melebihi waktu tamat kolej (6:00 PM)');
@@ -1404,7 +1402,7 @@ export default function ReplacementPage() {
                                     <td
                                       key={p.period}
                                       className="p-0 align-middle"
-                                      title="Waktu Rehat / Solat Jumaat (12:00 PM – 3:00 PM)"
+                                      title="Waktu Rehat / Solat Jumaat (12:00 PM – 2:00 PM)"
                                     >
                                       <div className="bg-amber-50/70 border border-amber-200/70 rounded-2xl p-2.5 min-h-[64px] flex flex-col items-center justify-center text-amber-800 text-[10px] leading-tight">
                                         <span className="font-bold">Solat</span>
@@ -1671,18 +1669,7 @@ export default function ReplacementPage() {
                       <th className="py-3 px-3 w-12 text-center">
                         <input
                           type="checkbox"
-                          checked={(() => {
-                            const regularSlots = allTeacherSlots.filter(s => Boolean(s.class?.trim()));
-                            const targetSlots = regularSlots.length > 0 ? regularSlots : allTeacherSlots;
-                            return (
-                              targetSlots.length > 0 &&
-                              targetSlots.every(s =>
-                                selectedMultiKeys.includes(
-                                  `${s.day}-${s.time}-${s.timeEnd}-${s.subject}-${s.class}`
-                                )
-                              )
-                            );
-                          })()}
+                          checked={allTeacherSlots.length > 0 && selectedMultiKeys.length === allTeacherSlots.length}
                           onChange={(e) => {
                             if (e.target.checked) {
                               selectAllTeacherSlots();
@@ -1690,7 +1677,7 @@ export default function ReplacementPage() {
                               clearAllMultiSelections();
                             }
                           }}
-                          className="w-5 h-5 rounded-md text-[#3f8ceb] focus:ring-0 cursor-pointer"
+                          className="w-5 h-5 rounded-md accent-[#3f8ceb] text-[#3f8ceb] focus:ring-0 cursor-pointer"
                           title="Pilih Semua"
                         />
                       </th>
@@ -1719,16 +1706,18 @@ export default function ReplacementPage() {
                               : 'bg-white hover:bg-slate-50'
                           }`}
                         >
-                          <td className="py-3.5 px-3 text-center pointer-events-none">
+                          <td className="py-3.5 px-3 text-center">
                             <input
                               type="checkbox"
                               checked={isChecked}
-                              readOnly
-                              className="w-5 h-5 rounded-md text-[#3f8ceb] focus:ring-0 cursor-pointer"
+                              onChange={() => toggleMultiSlotSelection(slot)}
+                              onClick={(e) => e.stopPropagation()}
+                              className="w-5 h-5 rounded-md accent-[#3f8ceb] text-[#3f8ceb] focus:ring-0 cursor-pointer"
+                              aria-label={`Pilih ${slot.class || slot.subject}`}
                             />
                           </td>
                           <td className="py-3.5 px-4 font-bold text-slate-900">
-                            {slot.class}
+                            {slot.class || <span className="text-slate-400 italic font-medium">Sesi Khas</span>}
                           </td>
                           <td className="py-3.5 px-4 text-slate-700 font-medium">
                             {slot.subject}
@@ -2162,7 +2151,7 @@ export default function ReplacementPage() {
                       const getAtPeriod = (periodNum: number) => ({
                         planned: plannedOnDay.filter(x => x.startP <= periodNum && periodNum <= x.endP),
                         existing: existingOnDay.filter(x => x.startP <= periodNum && periodNum <= x.endP),
-                        isPrayer: day === 'Friday' && periodNum >= 5 && periodNum <= 7,
+                        isPrayer: day === 'Friday' && periodNum >= 5 && periodNum <= 6,
                       });
 
                       let nextAvailableP = 1;
@@ -2332,10 +2321,10 @@ export default function ReplacementPage() {
                               }
                             }
 
-                            // Case C: Clean Friday Solat Jumaat break (W5-7)
+                            // Case C: Clean Friday Solat Jumaat break (W5-6)
                             if (day === 'Friday' && p.period === 5) {
                               let cleanPrayer = true;
-                              for (let q = 5; q <= 7; q += 1) {
+                              for (let q = 5; q <= 6; q += 1) {
                                 const atQ = getAtPeriod(q);
                                 if (atQ.planned.length > 0 || atQ.existing.length > 0) {
                                   cleanPrayer = false;
@@ -2343,13 +2332,13 @@ export default function ReplacementPage() {
                                 }
                               }
                               if (cleanPrayer) {
-                                nextAvailableP = 8;
+                                nextAvailableP = 7;
                                 return (
-                                  <td key={p.period} colSpan={3} className="p-0 align-top">
+                                  <td key={p.period} colSpan={2} className="p-0 align-top">
                                     <div className="rounded-xl p-2 sm:p-2.5 min-h-[86px] sm:min-h-[92px] h-full bg-amber-50/70 border border-amber-200/80 text-amber-800 flex flex-col items-center justify-center text-center">
                                       <span className="text-[11px] font-bold">Solat Jumaat</span>
                                       <span className="text-[9.5px] text-amber-700 mt-0.5">
-                                        12:00 PM – 3:00 PM (Waktu Rehat)
+                                        12:00 PM – 2:00 PM (Waktu Rehat)
                                       </span>
                                     </div>
                                   </td>

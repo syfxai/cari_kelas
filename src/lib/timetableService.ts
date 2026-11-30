@@ -158,8 +158,8 @@ export function isFridayPrayerOverlap(day: string, timeStart: string, timeEnd?: 
   if (day.toLowerCase() !== 'friday') return false;
   const startMin = timeToMinutes(timeStart);
   const endMin = timeToMinutes(timeEnd || timeStart);
-  // Friday Solat Jumaat break: 12:00 PM (720) – 3:00 PM (900)
-  return startMin < 900 && endMin > 720;
+  // Friday Solat Jumaat break: 12:00 PM (720) – 2:00 PM (840)
+  return startMin < 840 && endMin > 720;
 }
 
 // Cached normalized database in memory for each semester
@@ -490,11 +490,11 @@ export function calculateReplacementOptions(
     if (isFridayPrayerOverlap(day, cand.time, cand.timeEnd)) {
       reasons.push({
         type: 'break',
-        message: 'Waktu Rehat / Solat Jumaat (12:00 PM – 3:00 PM).',
+        message: 'Waktu Rehat / Solat Jumaat (12:00 PM – 2:00 PM).',
         slot: {
           day,
           time: '12:00',
-          timeEnd: '15:00',
+          timeEnd: '14:00',
           subject: 'Solat Jumaat',
           teacher: '',
           classroom: '',
@@ -628,7 +628,7 @@ export function calculateSmartMultiDistribution(
     const dayCount = used.filter(u => u.day === cand.day).length;
     score += dayCount * 100; // Spread across different days
     if (cand.day === sourceSlot.day) score += 25; // Prefer another day
-    if (cand.day === 'Friday' && timeToMinutes(cand.timeStart) >= 900) score += 60; // Deprioritize Fri late afternoon
+    if (cand.day === 'Friday' && timeToMinutes(cand.timeStart) >= 840) score += 35; // Slight deprioritization for Friday afternoon
     if (cand.period >= 9) score += 40; // Deprioritize late 4-6 PM
     score += Math.abs(cand.period - 3) * 5;
     const origRoomNorm = (sourceSlot.classroom || '').trim().toLowerCase();
@@ -673,7 +673,7 @@ export function calculateSmartMultiDistribution(
         const end = daySlots[i + duration - 1][1];
         const cand = { time: start, timeEnd: end };
 
-        // Exclude Friday Solat Jumaat break (12:00 - 15:00)
+        // Exclude Friday Solat Jumaat break (12:00 - 14:00)
         if (isFridayPrayerOverlap(d, start, end)) {
           continue;
         }
