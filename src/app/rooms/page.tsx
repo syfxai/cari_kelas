@@ -128,18 +128,29 @@ export default function RoomsPage() {
   }, []);
 
   // 2. Fetch Room Availability
+  const getSavedSemester = useCallback((): string => {
+    if (typeof window !== 'undefined') {
+      const local = localStorage.getItem('kptm_semester');
+      if (local) return local;
+      const match = document.cookie.match(/kptm_semester=([^;]+)/);
+      if (match) return decodeURIComponent(match[1]);
+    }
+    return 'current';
+  }, []);
+
   const fetchAvailability = useCallback(
     async (dayParam?: string, startParam?: string, endParam?: string) => {
       const activeDay = dayParam || selectedDay;
       const activeStart = startParam || timeStart;
       const activeEnd = endParam || timeEnd;
+      const sem = getSavedSemester();
 
       setLoading(true);
       try {
         const url = `/api/rooms?day=${encodeURIComponent(activeDay)}&time=${encodeURIComponent(
           activeStart
-        )}&time_end=${encodeURIComponent(activeEnd)}`;
-        const res = await fetch(url);
+        )}&time_end=${encodeURIComponent(activeEnd)}&semester=${encodeURIComponent(sem)}&t=${Date.now()}`;
+        const res = await fetch(url, { cache: 'no-store' });
         const data = await res.json();
 
         if (data.success) {
@@ -160,7 +171,7 @@ export default function RoomsPage() {
         setLoading(false);
       }
     },
-    [selectedDay, timeStart, timeEnd]
+    [selectedDay, timeStart, timeEnd, getSavedSemester]
   );
 
   // Auto-fetch once initialized & listen for global semester/timetable updates

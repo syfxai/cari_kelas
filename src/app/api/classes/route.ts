@@ -3,6 +3,10 @@ import { ensureCloudDbLoaded, getClassByName, getClassesList } from '@/lib/timet
 
 export const dynamic = 'force-dynamic';
 
+const NO_STORE_HEADERS = {
+  'Cache-Control': 'no-store, max-age=0',
+};
+
 const PYTHON_API = process.env.PYTHON_API_URL;
 
 export async function GET(request: NextRequest) {
@@ -38,20 +42,20 @@ export async function GET(request: NextRequest) {
     if (name) {
       const cls = getClassByName(name, semester);
       if (cls) {
-        return NextResponse.json({ success: true, data: cls, semester });
+        return NextResponse.json({ success: true, data: cls, semester }, { headers: NO_STORE_HEADERS });
       }
       return NextResponse.json(
         { success: false, message: `Kelas '${name}' tidak dijumpai.` },
-        { status: 404 }
+        { status: 404, headers: NO_STORE_HEADERS }
       );
     }
 
     const classes = getClassesList(semester);
-    return NextResponse.json({ success: true, data: classes, semester });
+    return NextResponse.json({ success: true, data: classes, semester }, { headers: NO_STORE_HEADERS });
   } catch (error) {
     return NextResponse.json(
       { success: false, message: error instanceof Error ? error.message : 'Ralat memproses data kelas.' },
-      { status: 500 }
+      { status: 500, headers: NO_STORE_HEADERS }
     );
   }
 }

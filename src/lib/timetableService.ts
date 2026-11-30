@@ -28,6 +28,8 @@ export interface RawTimetableDatabase {
   }[];
   totalSlots: number;
   scrapedAt: string;
+  ttNum?: string;
+  ttText?: string;
 }
 
 const DAY_ORDER: Record<string, number> = {
@@ -164,6 +166,8 @@ export function isFridayPrayerOverlap(day: string, timeStart: string, timeEnd?: 
 
 // Cached normalized database in memory for each semester
 const cachedDbs: Record<string, RawTimetableDatabase> = {};
+const cachedDbLoadedAt: Record<string, number> = {};
+const CLOUD_CACHE_TTL_MS = 30 * 1000;
 
 export function getSemestersConfig(): SemestersConfig {
   return semestersConfigData as SemestersConfig;
@@ -245,15 +249,22 @@ export function setTimetableDb(
     classes,
     rooms,
   };
+  cachedDbLoadedAt[semKey] = Date.now();
 
   return cachedDbs[semKey];
 }
 
 export async function ensureCloudDbLoaded(
-  semesterId: string = 'current'
+  semesterId: string = 'current',
+  forceRefresh: boolean = false
 ): Promise<RawTimetableDatabase> {
   const semKey = semesterId === 'previous' ? 'previous' : 'current';
-  if (cachedDbs[semKey]) return cachedDbs[semKey];
+  const lastLoadedAt = cachedDbLoadedAt[semKey] || 0;
+  const isFresh = Boolean(cachedDbs[semKey]) && Date.now() - lastLoadedAt < CLOUD_CACHE_TTL_MS;
+
+  if (!forceRefresh && isFresh) {
+    return cachedDbs[semKey];
+  }
 
   try {
     const cloudData = await getCloudTimetable(semKey);

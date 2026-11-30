@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 
 export interface KptmFormRow {
   groupClass: string;
@@ -79,11 +79,17 @@ export default function KptmReplacementDocument({
     classes = [],
   } = data;
 
-  const currentDateFormatted = new Date().toLocaleDateString('ms-MY', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  });
+  const [currentDateFormatted, setCurrentDateFormatted] = useState<string>('');
+
+  useEffect(() => {
+    setCurrentDateFormatted(
+      new Date().toLocaleDateString('ms-MY', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      })
+    );
+  }, []);
 
   const pages: KptmFormRow[][] = [];
   for (let i = 0; i < Math.max(1, classes.length); i += 5) {

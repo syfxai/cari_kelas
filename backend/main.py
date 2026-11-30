@@ -50,11 +50,11 @@ def parse_timetable(raw_data):
     lessons = {l["id"]: l for l in tables.get("lessons", [])}
     cards = tables.get("cards", [])
 
-    def normalize_time(value, period_number):
+    def normalize_time(value, _period_number=None):
         if not value:
             return value
         hour, minute = map(int, value.split(":"))
-        if int(period_number or 0) >= 6 and hour < 8:
+        if 1 <= hour <= 7:
             hour += 12
         return f"{hour:02d}:{minute:02d}"
 

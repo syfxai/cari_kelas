@@ -18,59 +18,79 @@ function getSafeBlobStore() {
   }
 }
 
+export interface CloudSaveResult {
+  persisted: boolean;
+  storage: 'netlify-blobs' | 'unavailable';
+  rolledArchive: boolean;
+}
+
+function parseScrapedTimestamp(iso?: string): number {
+  if (!iso) return 0;
+  const parsed = Date.parse(iso);
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
 /**
  * Mengambil data jadual daripada Netlify Blobs (dengan fallback kepada fail JSON tempatan).
+ * Jika deploy baharu membawa JSON tempatan yang lebih terkini berbanding blob lama, JSON tempatan diutamakan.
  */
 export async function getCloudTimetable(
   semesterId: string = 'current'
 ): Promise<RawTimetableDatabase> {
   const semKey = semesterId === 'previous' ? 'previous' : 'current';
+  const localFallback = (semKey === 'previous'
+    ? rawPreviousTimetableData
+    : rawTimetableData) as unknown as RawTimetableDatabase;
   const store = getSafeBlobStore();
 
   if (store) {
     try {
       const blobData = await store.get(semKey, { type: 'json' });
       if (blobData && typeof blobData === 'object' && 'classes' in blobData) {
-        return blobData as RawTimetableDatabase;
+        const parsedBlob = blobData as RawTimetableDatabase;
+        if (semKey === 'previous') {
+          return parsedBlob;
+        }
+        const blobTs = parseScrapedTimestamp(parsedBlob.scrapedAt);
+        const localTs = parseScrapedTimestamp(localFallback.scrapedAt);
+        if (blobTs >= localTs) {
+          return parsedBlob;
+        }
       }
     } catch (err) {
       console.warn(`[Netlify Blobs] Gagal membaca blob '${semKey}':`, err);
     }
   }
 
-  // Fallback kepada fail JSON tempatan
-  return (semKey === 'previous'
-    ? rawPreviousTimetableData
-    : rawTimetableData) as unknown as RawTimetableDatabase;
+  return localFallback;
 }
 
 /**
- * Menyimpan jadual terkini ke Netlify Blobs dengan logik auto-rolling archive:
- * 1. Jadual semasa sedia ada digilis menjadi 'previous' (Semester Lepas).
- * 2. Jadual baru EduPage disimpan sebagai 'current' (Semester Semasa).
- * 3. Sebarang semester lebih tua automatik terpadam (saiz kekal bawah 2MB).
+ * Menyimpan jadual terkini ke Netlify Blobs dengan perlindungan arkib:
+ * - Hanya menggilis 'current' -> 'previous' apabila ttNum berubah (semester baharu di EduPage).
+ * - Kemas kini dalam semester yang sama tidak memadamkan arkib Semester Lepas.
  */
 export async function saveLiveEdupageToCloud(
   freshDb: RawTimetableDatabase
-): Promise<boolean> {
+): Promise<CloudSaveResult> {
   const store = getSafeBlobStore();
   if (!store) {
     console.warn('[Netlify Blobs] Store tidak tersedia, data disimpan dalam cache sementara.');
-    return false;
+    return { persisted: false, storage: 'unavailable', rolledArchive: false };
   }
 
   try {
-    // 1. Ambil data semasa sedia ada untuk dijadikan arkib semester lepas
-    const existingCurrent = await getCloudTimetable('current');
+    const [existingCurrent, currentConfig] = await Promise.all([
+      getCloudTimetable('current'),
+      getCloudSemestersConfig(),
+    ]);
 
-    // 2. Simpan jadual lama ke slot 'previous'
-    await store.setJSON('previous', existingCurrent);
+    const shouldRollArchive = Boolean(
+      existingCurrent.ttNum &&
+      freshDb.ttNum &&
+      existingCurrent.ttNum !== freshDb.ttNum
+    );
 
-    // 3. Simpan jadual baharu ke slot 'current'
-    await store.setJSON('current', freshDb);
-
-    // 4. Kemas kini konfigurasi semester
-    const currentConfig = await getCloudSemestersConfig();
     const updatedConfig: SemestersConfig = {
       ...currentConfig,
       activeSemester: 'current',
@@ -81,7 +101,7 @@ export async function saveLiveEdupageToCloud(
             updatedAt: freshDb.scrapedAt || new Date().toISOString(),
           };
         }
-        if (s.id === 'previous' && existingCurrent.scrapedAt) {
+        if (shouldRollArchive && s.id === 'previous' && existingCurrent.scrapedAt) {
           return {
             ...s,
             updatedAt: existingCurrent.scrapedAt,
@@ -90,13 +110,29 @@ export async function saveLiveEdupageToCloud(
         return s;
       }),
     };
-    await store.setJSON('config', updatedConfig);
 
-    console.log('[Netlify Blobs] Berjaya menyimpan jadual baharu & gilis semester lepas!');
-    return true;
+    const writeOps: Promise<unknown>[] = [
+      store.setJSON('current', freshDb),
+      store.setJSON('config', updatedConfig),
+    ];
+
+    if (shouldRollArchive) {
+      writeOps.push(store.setJSON('previous', existingCurrent));
+    }
+
+    await Promise.all(writeOps);
+
+    console.log(
+      `[Netlify Blobs] Berjaya menyimpan jadual baharu${shouldRollArchive ? ' & gilis semester lepas' : ''}!`
+    );
+    return {
+      persisted: true,
+      storage: 'netlify-blobs',
+      rolledArchive: shouldRollArchive,
+    };
   } catch (err) {
     console.error('[Netlify Blobs] Ralat semasa menyimpan ke Cloud Blobs:', err);
-    return false;
+    return { persisted: false, storage: 'unavailable', rolledArchive: false };
   }
 }
 
@@ -104,17 +140,27 @@ export async function saveLiveEdupageToCloud(
  * Mengambil konfigurasi semester dari Netlify Blobs (dengan fallback tempatan).
  */
 export async function getCloudSemestersConfig(): Promise<SemestersConfig> {
+  const localConfig = semestersConfigData as SemestersConfig;
   const store = getSafeBlobStore();
   if (store) {
     try {
       const cfg = await store.get('config', { type: 'json' });
       if (cfg && typeof cfg === 'object' && 'semesters' in cfg) {
-        return cfg as SemestersConfig;
+        const blobConfig = cfg as SemestersConfig;
+        const blobCurrentTs = parseScrapedTimestamp(
+          blobConfig.semesters?.find(s => s.id === 'current')?.updatedAt
+        );
+        const localCurrentTs = parseScrapedTimestamp(
+          localConfig.semesters?.find(s => s.id === 'current')?.updatedAt
+        );
+        if (blobCurrentTs >= localCurrentTs) {
+          return blobConfig;
+        }
       }
     } catch {
       // Fallback
     }
   }
 
-  return semestersConfigData as SemestersConfig;
+  return localConfig;
 }

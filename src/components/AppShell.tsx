@@ -267,7 +267,7 @@ export default function AppShell({ children }: AppShellProps) {
             <p className="max-w-3xl">
               <strong>Penafian Undang-Undang:</strong> Sistem ini merupakan inisiatif utiliti pembantu bebas. Segala carian slot bilik dan waktu adalah berpandukan data EduPage semasa. Pembangun tidak bertanggungjawab atas sebarang pertembungan jadual, ketidaktepatan data sumber, atau salah faham. Pengguna diwajibkan mematuhi SOP dan pengesahan rasmi pihak KPTM Ipoh.
             </p>
-            <span className="shrink-0 text-slate-400">
+            <span className="shrink-0 text-slate-400" suppressHydrationWarning>
               © {new Date().getFullYear()} CARI KELAS
             </span>
           </div>

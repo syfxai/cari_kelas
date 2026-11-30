@@ -6,6 +6,12 @@ import {
 } from '@/lib/timetableService';
 import type { TimetableSlot } from '@/lib/types';
 
+export const dynamic = 'force-dynamic';
+
+const NO_STORE_HEADERS = {
+  'Cache-Control': 'no-store, max-age=0',
+};
+
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
@@ -18,7 +24,7 @@ export async function POST(request: NextRequest) {
     if (!teacher || !slots || !Array.isArray(slots)) {
       return NextResponse.json(
         { success: false, message: 'Parameter teacher dan slots diperlukan.' },
-        { status: 400 }
+        { status: 400, headers: NO_STORE_HEADERS }
       );
     }
 
@@ -28,18 +34,21 @@ export async function POST(request: NextRequest) {
     const distributionResult = calculateSmartMultiDistributionWithMeta(teacher, slots, semester, variantNum);
     const classSchedules = getClassSchedulesForSlots(slots, semester);
 
-    return NextResponse.json({
-      success: true,
-      data: distributionResult.plans,
-      classSchedules,
-      variantIndex: distributionResult.variantIndex,
-      totalVariants: distributionResult.totalVariants,
-      semester,
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        data: distributionResult.plans,
+        classSchedules,
+        variantIndex: distributionResult.variantIndex,
+        totalVariants: distributionResult.totalVariants,
+        semester,
+      },
+      { headers: NO_STORE_HEADERS }
+    );
   } catch (error) {
     return NextResponse.json(
       { success: false, message: error instanceof Error ? error.message : 'Gagal memproses perancangan jadual ganti.' },
-      { status: 500 }
+      { status: 500, headers: NO_STORE_HEADERS }
     );
   }
 }

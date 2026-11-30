@@ -158,8 +158,29 @@ export default function ReplacementPage() {
   const [isPublicKptmForm, setIsPublicKptmForm] = useState<boolean>(false);
   const [isOwnerModalOpen, setIsOwnerModalOpen] = useState<boolean>(false);
   const [isKptmModalOpen, setIsKptmModalOpen] = useState<boolean>(false);
+  const [printedDate, setPrintedDate] = useState<string>('');
   const ownerTapCountRef = useRef<number>(0);
   const ownerTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const getSavedSemester = useCallback((): string => {
+    if (typeof window !== 'undefined') {
+      const local = localStorage.getItem('kptm_semester');
+      if (local) return local;
+      const match = document.cookie.match(/kptm_semester=([^;]+)/);
+      if (match) return decodeURIComponent(match[1]);
+    }
+    return 'current';
+  }, []);
+
+  useEffect(() => {
+    setPrintedDate(
+      new Date().toLocaleDateString('ms-MY', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      })
+    );
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
@@ -228,7 +249,10 @@ export default function ReplacementPage() {
 
     const initializeData = async () => {
       try {
-        const res = await fetch('/api/teachers');
+        const sem = getSavedSemester();
+        const res = await fetch(`/api/teachers?semester=${encodeURIComponent(sem)}&t=${Date.now()}`, {
+          cache: 'no-store',
+        });
         const data = await res.json();
         if (data.success && isMounted) {
           const names: string[] = data.data;
@@ -247,7 +271,10 @@ export default function ReplacementPage() {
 
             if (activeTeacher) {
               setTeacherName(activeTeacher);
-              const teacherRes = await fetch(`/api/teachers?name=${encodeURIComponent(activeTeacher)}`);
+              const teacherRes = await fetch(
+                `/api/teachers?name=${encodeURIComponent(activeTeacher)}&semester=${encodeURIComponent(sem)}&t=${Date.now()}`,
+                { cache: 'no-store' }
+              );
               const teacherData = await teacherRes.json();
               if (teacherData.success && isMounted) {
                 const currentTeacher: TeacherData = teacherData.data;
@@ -294,7 +321,7 @@ export default function ReplacementPage() {
       window.removeEventListener('timetable-updated', handleGlobalUpdate);
       window.removeEventListener('semester-changed', handleGlobalUpdate);
     };
-  }, []);
+  }, [getSavedSemester]);
 
   // 2. Extract classes that THIS specific teacher actually teaches
   const classesTaughtByTeacher = useMemo(() => {
@@ -384,7 +411,11 @@ export default function ReplacementPage() {
 
     setLoadingTeacher(true);
     try {
-      const response = await fetch(`/api/teachers?name=${encodeURIComponent(name)}`);
+      const sem = getSavedSemester();
+      const response = await fetch(
+        `/api/teachers?name=${encodeURIComponent(name)}&semester=${encodeURIComponent(sem)}&t=${Date.now()}`,
+        { cache: 'no-store' }
+      );
       const data = await response.json();
       if (data.success) {
         setTeacher(data.data);
@@ -495,8 +526,10 @@ export default function ReplacementPage() {
     setActiveSlotOption(null);
 
     try {
-      const response = await fetch('/api/replacement/options', {
+      const sem = getSavedSemester();
+      const response = await fetch(`/api/replacement/options?semester=${encodeURIComponent(sem)}`, {
         method: 'POST',
+        cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           teacher: teacher.name,
@@ -635,8 +668,10 @@ export default function ReplacementPage() {
 
     setAutoPlanningLoading(true);
     try {
-      const res = await fetch('/api/replacement/multi', {
+      const sem = getSavedSemester();
+      const res = await fetch(`/api/replacement/multi?semester=${encodeURIComponent(sem)}`, {
         method: 'POST',
+        cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           teacher: teacher.name,
@@ -741,10 +776,12 @@ export default function ReplacementPage() {
     }));
 
     try {
+      const sem = getSavedSemester();
       const res = await fetch(
         `/api/rooms?day=${encodeURIComponent(day)}&time=${encodeURIComponent(
           start
-        )}&time_end=${encodeURIComponent(end)}`
+        )}&time_end=${encodeURIComponent(end)}&semester=${encodeURIComponent(sem)}&t=${Date.now()}`,
+        { cache: 'no-store' }
       );
       const data = await res.json();
       if (data.success && data.data) {
@@ -1312,7 +1349,7 @@ export default function ReplacementPage() {
               <h2 className="text-base font-bold text-slate-950">
                 Pilih Slot Kelas Asal
               </h2>
-              {typeof window !== 'undefined' && (teacherName || className) && (
+              {(teacherName || className) && (
                 <span className="text-xs font-medium text-slate-400">
                   Pilihan diingati dalam pelayar
                 </span>
@@ -2877,7 +2914,7 @@ export default function ReplacementPage() {
               <p className="text-xs text-slate-600">Sistem Pintar Cari Kelas & Penjadualan Akademik KPTM</p>
             </div>
             <div className="text-right text-xs space-y-0.5">
-              <div><strong>Tarikh Dicetak:</strong> {new Date().toLocaleDateString('ms-MY', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
+              <div><strong>Tarikh Dicetak:</strong> {printedDate || '-'}</div>
               <div><strong>Jumlah Sesi Ganti:</strong> {selectedMultiKeys.length > 0 ? selectedMultiKeys.length : (selectedSourceSlot ? 1 : 0)} Kelas</div>
             </div>
           </div>

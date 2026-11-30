@@ -12,6 +12,7 @@ export default function TeachersPage() {
   const [loading, setLoading] = useState(false);
   const [scraping, setScraping] = useState(false);
   const [scrapeMsg, setScrapeMsg] = useState('');
+  const [scrapeError, setScrapeError] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [scrapingTeacher, setScrapingTeacher] = useState('');
   const [scrapedAt, setScrapedAt] = useState<string>('');
@@ -30,13 +31,16 @@ export default function TeachersPage() {
 
   const doScrape = useCallback(async () => {
     setScraping(true);
+    setScrapeError(false);
     setScrapeMsg('Sedang menyegerak data jadual terkini daripada EduPage KPTM...');
     try {
-      const res = await fetch('/api/scrape', { method: 'POST' });
+      const res = await fetch('/api/scrape', { method: 'POST', cache: 'no-store' });
       const data = await res.json();
       if (data.success) {
         const sem = getSavedSemester();
-        const tRes = await fetch(`/api/scrape/teachers?semester=${encodeURIComponent(sem)}&t=${Date.now()}`);
+        const tRes = await fetch(`/api/scrape/teachers?semester=${encodeURIComponent(sem)}&t=${Date.now()}`, {
+          cache: 'no-store',
+        });
         const tData = await tRes.json();
         if (tData.success && tData.data) {
           setTeachers(tData.data);
@@ -44,12 +48,15 @@ export default function TeachersPage() {
         if (data.data?.scrapedAt) {
           setScrapedAt(data.data.scrapedAt);
         }
+        setScrapeError(false);
         setScrapeMsg(data.message || 'Jadual EduPage berjaya dikemas kini!');
         window.dispatchEvent(new CustomEvent('timetable-updated', { detail: { semester: sem } }));
       } else {
+        setScrapeError(true);
         setScrapeMsg(data.message || 'Kemaskini gagal.');
       }
     } catch {
+      setScrapeError(true);
       setScrapeMsg('Ralat semasa menyegerak dengan pelayan EduPage.');
     } finally {
       setScraping(false);
@@ -60,16 +67,20 @@ export default function TeachersPage() {
     setLoading(true);
     const sem = semOverride || getSavedSemester();
     try {
-      const res = await fetch(`/api/scrape/teachers?semester=${encodeURIComponent(sem)}&t=${Date.now()}`);
+      const res = await fetch(`/api/scrape/teachers?semester=${encodeURIComponent(sem)}&t=${Date.now()}`, {
+        cache: 'no-store',
+      });
       const data = await res.json();
       if (data.success && data.data.length > 0) {
         setTeachers(data.data);
         if (data.scrapedAt) setScrapedAt(data.scrapedAt);
+        setScrapeError(false);
         setScrapeMsg('');
       } else {
         await doScrape();
       }
     } catch {
+      setScrapeError(true);
       setScrapeMsg('Gagal mengambil data. Sila klik butang Kemaskini EduPage untuk cuba semula.');
     } finally {
       setLoading(false);
@@ -83,7 +94,9 @@ export default function TeachersPage() {
     setLoading(true);
     const sem = semOverride || getSavedSemester();
     try {
-      const res = await fetch(`/api/teachers?name=${encodeURIComponent(name)}&semester=${encodeURIComponent(sem)}&t=${Date.now()}`);
+      const res = await fetch(`/api/teachers?name=${encodeURIComponent(name)}&semester=${encodeURIComponent(sem)}&t=${Date.now()}`, {
+        cache: 'no-store',
+      });
       const data = await res.json();
       if (data.success) {
         setSelected(data.data);
@@ -176,14 +189,24 @@ export default function TeachersPage() {
 
       {/* Scraping Status Banner */}
       {scrapeMsg && (
-        <div className="p-4 sm:p-5 bg-white rounded-2xl shadow-[0_4px_24px_-4px_rgba(0,0,0,0.04)] text-xs font-medium text-slate-700 flex items-center gap-2.5">
+        <div
+          className={`p-4 sm:p-5 rounded-2xl shadow-[0_4px_24px_-4px_rgba(0,0,0,0.04)] text-xs font-medium flex items-center gap-2.5 ${
+            scrapeError
+              ? 'bg-rose-50 text-rose-700 border border-rose-200'
+              : 'bg-white text-slate-700'
+          }`}
+        >
           {scraping ? (
             <svg className="animate-spin h-4 w-4 text-[#3f8ceb] shrink-0" viewBox="0 0 24 24">
               <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
               <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
             </svg>
           ) : (
-            <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+            <span
+              className={`w-2 h-2 rounded-full shrink-0 ${
+                scrapeError ? 'bg-rose-500' : 'bg-emerald-500'
+              }`}
+            />
           )}
           <span>{scrapeMsg}</span>
         </div>

@@ -1,5 +1,5 @@
 // CARI KELAS Service Worker
-const CACHE_NAME = 'cari-kelas-v1';
+const CACHE_NAME = 'cari-kelas-v2';
 const STATIC_ASSETS = [
   '/',
   '/manifest.webmanifest',
@@ -36,11 +36,17 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
 
   const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
 
-  // Network-first for API requests, cache-fallback for assets
-  if (url.pathname.startsWith('/api/')) {
+  // Never cache API responses or Next.js dynamic data payloads
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/_next/data/')) {
+    return;
+  }
+
+  // Network-first for HTML page navigations (avoid serving stale SSR HTML across deploys)
+  if (event.request.mode === 'navigate') {
     event.respondWith(
-      fetch(event.request).catch(() => caches.match(event.request))
+      fetch(event.request).catch(() => caches.match('/'))
     );
     return;
   }
@@ -48,8 +54,7 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     fetch(event.request)
       .then((response) => {
-        // If valid response, clone and cache static assets
-        if (response.status === 200) {
+        if (response.ok && response.type === 'basic') {
           const responseToCache = response.clone();
           caches.open(CACHE_NAME).then((cache) => {
             cache.put(event.request, responseToCache);
@@ -57,6 +62,6 @@ self.addEventListener('fetch', (event) => {
         }
         return response;
       })
-      .catch(() => caches.match(event.request).then((cached) => cached || caches.match('/')))
+      .catch(() => caches.match(event.request))
   );
 });

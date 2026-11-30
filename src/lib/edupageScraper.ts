@@ -15,15 +15,29 @@ interface EdupageRawTable {
 
 type EdupageRawRow = Record<string, unknown>;
 
+interface EdupageTimetableEntry {
+  tt_num?: string;
+  year?: number;
+  text?: string;
+  datefrom?: string;
+  hidden?: boolean;
+}
+
 interface EdupageApiResponse {
   r?: {
     regular?: {
       default_num?: string;
+      timetables?: EdupageTimetableEntry[];
     };
     dbiAccessorRes?: {
       tables?: EdupageRawTable[];
     };
   };
+}
+
+interface ActiveTimetableMeta {
+  ttNum?: string;
+  ttText?: string;
 }
 
 const EDUPAGE_HEADERS: Record<string, string> = {
@@ -43,16 +57,13 @@ const DAY_ORDER: Record<string, number> = {
   Sunday: 6,
 };
 
-function normalizeTime(value?: unknown, periodNumber?: unknown): string {
+function normalizeTime(value?: unknown): string {
   if (!value || typeof value !== 'string') return '';
   const [hStr, mStr] = value.split(':');
   let hour = parseInt(hStr, 10);
   const minute = parseInt(mStr || '0', 10);
-  const pNum = typeof periodNumber === 'number'
-    ? periodNumber
-    : parseInt(String(periodNumber || 0), 10);
 
-  if (pNum >= 6 && hour < 8) {
+  if (hour >= 1 && hour <= 7) {
     hour += 12;
   }
   return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
@@ -66,7 +77,10 @@ function sortSlotList(slots: TimetableSlot[]): TimetableSlot[] {
   });
 }
 
-export function parseEdupageData(raw: EdupageApiResponse): RawTimetableDatabase {
+export function parseEdupageData(
+  raw: EdupageApiResponse,
+  meta: ActiveTimetableMeta = {}
+): RawTimetableDatabase {
   const tableList = raw.r?.dbiAccessorRes?.tables || [];
   const tables: Record<string, EdupageRawRow[]> = {};
   for (const t of tableList) {
@@ -111,7 +125,7 @@ export function parseEdupageData(raw: EdupageApiResponse): RawTimetableDatabase 
     const subjectId = String(lesson.subjectid || '');
     const subject = subjects[subjectId];
     const subjectName = subject
-      ? String(subject.name || subject.short || 'Unknown')
+      ? String(subject.name || subject.short || 'Unknown').trim()
       : 'Unknown';
 
     const teacherIds = (lesson.teacherids || []) as (string | number)[];
@@ -119,7 +133,8 @@ export function parseEdupageData(raw: EdupageApiResponse): RawTimetableDatabase 
     for (const tid of teacherIds) {
       const t = teachers[String(tid)];
       if (t && t.short) {
-        teacherNames.push(String(t.short));
+        const cleanTeacher = String(t.short).trim();
+        if (cleanTeacher) teacherNames.push(cleanTeacher);
       }
     }
 
@@ -128,7 +143,8 @@ export function parseEdupageData(raw: EdupageApiResponse): RawTimetableDatabase 
     for (const cid of classIds) {
       const c = classes[String(cid)];
       if (c && c.name) {
-        classNames.push(String(c.name));
+        const cleanClass = String(c.name).trim();
+        if (cleanClass) classNames.push(cleanClass);
       }
     }
 
@@ -143,8 +159,8 @@ export function parseEdupageData(raw: EdupageApiResponse): RawTimetableDatabase 
     const startPeriod = periodsByNum[String(startPeriodNum)] || periods[String(card.period || '')] || {};
     const endPeriod = periodsByNum[String(endPeriodNum)] || startPeriod;
 
-    const timeStart = normalizeTime(startPeriod.starttime, startPeriodNum);
-    const timeEnd = normalizeTime(endPeriod.endtime, endPeriodNum);
+    const timeStart = normalizeTime(startPeriod.starttime);
+    const timeEnd = normalizeTime(endPeriod.endtime);
     const periodLabel = duration === 1
       ? String(startPeriodNum)
       : `${startPeriodNum}-${endPeriodNum}`;
@@ -153,14 +169,15 @@ export function parseEdupageData(raw: EdupageApiResponse): RawTimetableDatabase 
     for (let dayIdx = 0; dayIdx < daysMask.length; dayIdx += 1) {
       if (daysMask[dayIdx] === '1' && days[String(dayIdx)]) {
         const dayItem = days[String(dayIdx)];
-        const dayName = String(dayItem.name || '');
+        const dayName = String(dayItem.name || '').trim();
 
         const roomIds = (card.classroomids || []) as (string | number)[];
         const roomNames: string[] = [];
         for (const rid of roomIds) {
           const r = classrooms[String(rid)];
           if (r && r.name) {
-            roomNames.push(String(r.name));
+            const cleanRoom = String(r.name).trim();
+            if (cleanRoom) roomNames.push(cleanRoom);
           }
         }
 
@@ -192,30 +209,40 @@ export function parseEdupageData(raw: EdupageApiResponse): RawTimetableDatabase 
   }
 
   const teacherList = Object.values(teachers)
-    .filter(t => !t.cb_hidden && typeof t.short === 'string' && teacherSlots[t.short])
-    .map(t => ({
-      id: String(t.id),
-      name: String(t.short),
-      slots: sortSlotList(teacherSlots[String(t.short)] || []),
-    }))
+    .filter(t => !t.cb_hidden && typeof t.short === 'string' && teacherSlots[t.short.trim()])
+    .map(t => {
+      const tName = String(t.short).trim();
+      return {
+        id: String(t.id),
+        name: tName,
+        slots: sortSlotList(teacherSlots[tName] || []),
+      };
+    })
     .sort((a, b) => a.name.localeCompare(b.name));
 
   const classList: ClassData[] = Object.values(classes)
-    .filter(c => typeof c.name === 'string' && classSlots[c.name])
-    .map(c => ({
-      id: String(c.id),
-      name: String(c.name),
-      short: String(c.short || c.name),
-      slots: sortSlotList(classSlots[String(c.name)] || []),
-    }))
+    .filter(c => typeof c.name === 'string' && classSlots[c.name.trim()])
+    .map(c => {
+      const cName = String(c.name).trim();
+      return {
+        id: String(c.id),
+        name: cName,
+        short: String(c.short || cName).trim(),
+        slots: sortSlotList(classSlots[cName] || []),
+      };
+    })
     .sort((a, b) => a.name.localeCompare(b.name));
 
   const roomList = Object.values(classrooms)
-    .map(r => ({
-      id: String(r.id),
-      name: String(r.name),
-      slots: sortSlotList(roomSlots[String(r.name)] || []),
-    }))
+    .filter(r => typeof r.name === 'string' && r.name.trim().length > 0)
+    .map(r => {
+      const rName = String(r.name).trim();
+      return {
+        id: String(r.id),
+        name: rName,
+        slots: sortSlotList(roomSlots[rName] || []),
+      };
+    })
     .sort((a, b) => a.name.localeCompare(b.name));
 
   const totalSlots = Object.values(classSlots).reduce(
@@ -229,53 +256,157 @@ export function parseEdupageData(raw: EdupageApiResponse): RawTimetableDatabase 
     rooms: roomList,
     totalSlots,
     scrapedAt: new Date().toISOString(),
+    ...(meta.ttNum ? { ttNum: meta.ttNum } : {}),
+    ...(meta.ttText ? { ttText: meta.ttText } : {}),
   };
 }
 
-export async function fetchLiveEdupageTimetable(): Promise<RawTimetableDatabase> {
+async function fetchEdupageJson<T>(
+  url: string,
+  body: Record<string, unknown>,
+  retries: number = 2,
+  timeoutMs: number = 8500
+): Promise<T> {
+  let lastError: unknown;
+
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: EDUPAGE_HEADERS,
+        body: JSON.stringify(body),
+        cache: 'no-store',
+        signal: controller.signal,
+      });
+
+      if (!res.ok) {
+        const err = new Error(`EduPage HTTP ${res.status}`);
+        if (res.status >= 500 && attempt < retries) {
+          lastError = err;
+          await new Promise(resolve => setTimeout(resolve, 350));
+          continue;
+        }
+        throw err;
+      }
+
+      return (await res.json()) as T;
+    } catch (err) {
+      lastError = err;
+      if (attempt < retries) {
+        await new Promise(resolve => setTimeout(resolve, 350));
+      }
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  throw lastError instanceof Error
+    ? lastError
+    : new Error('Gagal menghubungi pelayan EduPage.');
+}
+
+function resolveActiveTimetable(
+  ttViewerData: EdupageApiResponse,
+  fallbackNum: string
+): { ttNum: string; ttText: string } {
+  const regular = ttViewerData.r?.regular;
+  const timetables = regular?.timetables || [];
+  const defaultNum = String(regular?.default_num || '').trim();
+
+  if (defaultNum) {
+    const matched = timetables.find(t => String(t.tt_num || '').trim() === defaultNum);
+    return {
+      ttNum: defaultNum,
+      ttText: String(matched?.text || '').trim(),
+    };
+  }
+
+  const visible = timetables.filter(t => !t.hidden && Boolean(t.tt_num));
+  const pool = visible.length > 0 ? visible : timetables.filter(t => Boolean(t.tt_num));
+
+  const sorted = [...pool].sort((a, b) => {
+    const dateCompare = String(b.datefrom || '').localeCompare(String(a.datefrom || ''));
+    if (dateCompare !== 0) return dateCompare;
+    const numA = parseInt(String(a.tt_num || '0'), 10) || 0;
+    const numB = parseInt(String(b.tt_num || '0'), 10) || 0;
+    return numB - numA;
+  });
+
+  if (sorted.length > 0 && sorted[0].tt_num) {
+    return {
+      ttNum: String(sorted[0].tt_num).trim(),
+      ttText: String(sorted[0].text || '').trim(),
+    };
+  }
+
+  return {
+    ttNum: fallbackNum,
+    ttText: '',
+  };
+}
+
+export async function fetchLiveEdupageTimetable(
+  knownTtNum?: string
+): Promise<RawTimetableDatabase> {
   const currentYear = new Date().getFullYear();
+  const speculativeNum = (knownTtNum || '36').trim() || '36';
 
-  // 1. Dapatkan TTViewer data untuk menentukan nombor jadual aktif (cth: "36")
-  const ttViewerRes = await fetch(
-    'https://kptmipoh.edupage.org/timetable/server/ttviewer.js?__func=getTTViewerData',
-    {
-      method: 'POST',
-      headers: EDUPAGE_HEADERS,
-      body: JSON.stringify({ __args: [null, currentYear], __gsh: '00000000' }),
-    }
-  );
+  const ttViewerUrl = 'https://kptmipoh.edupage.org/timetable/server/ttviewer.js?__func=getTTViewerData';
+  const regularttUrl = 'https://kptmipoh.edupage.org/timetable/server/regulartt.js?__func=regularttGetData';
 
-  if (!ttViewerRes.ok) {
-    throw new Error(`Gagal menghubungi EduPage TTViewer: HTTP ${ttViewerRes.status}`);
+  // 1. Jalankan TTViewer + muat turun spekulatif secara selari (~3s berbanding ~11s berturutan)
+  const [viewerSettled, speculativeSettled] = await Promise.allSettled([
+    fetchEdupageJson<EdupageApiResponse>(ttViewerUrl, {
+      __args: [null, currentYear],
+      __gsh: '00000000',
+    }),
+    fetchEdupageJson<EdupageApiResponse>(regularttUrl, {
+      __args: [null, speculativeNum],
+      __gsh: '00000000',
+    }),
+  ]);
+
+  if (viewerSettled.status === 'rejected') {
+    throw new Error(
+      `Gagal menghubungi EduPage TTViewer: ${
+        viewerSettled.reason instanceof Error ? viewerSettled.reason.message : 'Ralat rangkaian'
+      }`
+    );
   }
 
-  const ttViewerData = (await ttViewerRes.json()) as EdupageApiResponse;
-  const defaultNum =
-    ttViewerData.r?.regular?.default_num || '36';
+  const resolved = resolveActiveTimetable(viewerSettled.value, speculativeNum);
+  let rawData: EdupageApiResponse;
 
-  // 2. Muat turun pangkalan data jadual penuh (regularttGetData)
-  const regularttRes = await fetch(
-    'https://kptmipoh.edupage.org/timetable/server/regulartt.js?__func=regularttGetData',
-    {
-      method: 'POST',
-      headers: EDUPAGE_HEADERS,
-      body: JSON.stringify({
-        __args: [null, String(defaultNum)],
+  if (resolved.ttNum === speculativeNum && speculativeSettled.status === 'fulfilled') {
+    rawData = speculativeSettled.value;
+  } else {
+    try {
+      rawData = await fetchEdupageJson<EdupageApiResponse>(regularttUrl, {
+        __args: [null, resolved.ttNum],
         __gsh: '00000000',
-      }),
+      });
+    } catch (err) {
+      throw new Error(
+        `Gagal memuat turun data regulartt EduPage (#${resolved.ttNum}): ${
+          err instanceof Error ? err.message : 'Ralat rangkaian'
+        }`
+      );
     }
-  );
-
-  if (!regularttRes.ok) {
-    throw new Error(`Gagal memuat turun data regulartt EduPage: HTTP ${regularttRes.status}`);
   }
 
-  const rawData = (await regularttRes.json()) as EdupageApiResponse;
+  // 2. Huraikan (parse) ke format standard sistem Cari Kelas
+  const parsed = parseEdupageData(rawData, resolved);
 
-  // 3. Huraikan (parse) ke format standard sistem Cari Kelas
-  const parsed = parseEdupageData(rawData);
+  if (parsed.totalSlots <= 0 || parsed.teachers.length === 0) {
+    throw new Error(
+      `Data EduPage (#${resolved.ttNum}) kosong atau gagal dihuraikan (${parsed.totalSlots} slot).`
+    );
+  }
 
-  // 4. Jika persekitaran membenarkan (Node.js file system), simpan ke fail JSON tempatan
+  // 3. Jika persekitaran membenarkan (Node.js file system), simpan ke fail JSON tempatan
   try {
     const dataFilePath = path.join(process.cwd(), 'src', 'data', 'timetable.json');
     if (fs.existsSync(path.dirname(dataFilePath))) {

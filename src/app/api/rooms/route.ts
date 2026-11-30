@@ -3,6 +3,10 @@ import { ensureCloudDbLoaded, getAvailableRooms, getRoomsList } from '@/lib/time
 
 export const dynamic = 'force-dynamic';
 
+const NO_STORE_HEADERS = {
+  'Cache-Control': 'no-store, max-age=0',
+};
+
 const PYTHON_API = process.env.PYTHON_API_URL;
 
 export async function GET(request: NextRequest) {
@@ -46,19 +50,22 @@ export async function GET(request: NextRequest) {
     await ensureCloudDbLoaded(semester);
     if (day && time) {
       const data = getAvailableRooms(day, time, timeEnd, semester);
-      return NextResponse.json({
-        success: true,
-        data,
-        semester,
-      });
+      return NextResponse.json(
+        {
+          success: true,
+          data,
+          semester,
+        },
+        { headers: NO_STORE_HEADERS }
+      );
     }
 
     const rooms = getRoomsList(semester);
-    return NextResponse.json({ success: true, data: rooms, semester });
+    return NextResponse.json({ success: true, data: rooms, semester }, { headers: NO_STORE_HEADERS });
   } catch (error) {
     return NextResponse.json(
       { success: false, message: error instanceof Error ? error.message : 'Ralat memproses ketersediaan bilik.' },
-      { status: 500 }
+      { status: 500, headers: NO_STORE_HEADERS }
     );
   }
 }

@@ -3,6 +3,10 @@ import { ensureCloudDbLoaded, getTeacherByName, getTeachersList } from '@/lib/ti
 
 export const dynamic = 'force-dynamic';
 
+const NO_STORE_HEADERS = {
+  'Cache-Control': 'no-store, max-age=0',
+};
+
 const PYTHON_API = process.env.PYTHON_API_URL;
 
 export async function GET(request: NextRequest) {
@@ -38,20 +42,20 @@ export async function GET(request: NextRequest) {
     if (name) {
       const teacher = getTeacherByName(name, semester);
       if (teacher) {
-        return NextResponse.json({ success: true, data: teacher, semester });
+        return NextResponse.json({ success: true, data: teacher, semester }, { headers: NO_STORE_HEADERS });
       }
       return NextResponse.json(
         { success: false, message: `Pensyarah '${name}' tidak dijumpai.` },
-        { status: 404 }
+        { status: 404, headers: NO_STORE_HEADERS }
       );
     }
 
     const teachers = getTeachersList(semester);
-    return NextResponse.json({ success: true, data: teachers, semester });
+    return NextResponse.json({ success: true, data: teachers, semester }, { headers: NO_STORE_HEADERS });
   } catch (error) {
     return NextResponse.json(
       { success: false, message: error instanceof Error ? error.message : 'Ralat memproses data pensyarah.' },
-      { status: 500 }
+      { status: 500, headers: NO_STORE_HEADERS }
     );
   }
 }
