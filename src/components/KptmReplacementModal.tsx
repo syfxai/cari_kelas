@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import KptmReplacementDocument, {
   type KptmDocumentData,
+  type KptmFormRow,
 } from './KptmReplacementDocument';
 
 interface KptmReplacementModalProps {
@@ -24,6 +25,16 @@ const COMMON_REASONS = [
   'Program Hal Ehwal Pelajar (HEP)',
 ];
 
+const MALAY_WEEKDAYS = [
+  'Ahad',
+  'Isnin',
+  'Selasa',
+  'Rabu',
+  'Khamis',
+  'Jumaat',
+  'Sabtu',
+] as const;
+
 const formatIsoToDisplayDate = (isoStr: string): string => {
   if (!isoStr) return '';
   const [y, m, d] = isoStr.split('-');
@@ -43,6 +54,66 @@ const formatDisplayDateToIso = (displayStr: string): string => {
     }
   }
   return '';
+};
+
+const getMalayDayFromIsoDate = (isoStr: string): string => {
+  if (!isoStr) return '';
+  const [yStr, mStr, dStr] = isoStr.split('-');
+  const y = Number(yStr);
+  const m = Number(mStr);
+  const d = Number(dStr);
+  if (!y || !m || !d) return '';
+  const date = new Date(y, m - 1, d);
+  if (
+    Number.isNaN(date.getTime()) ||
+    date.getFullYear() !== y ||
+    date.getMonth() !== m - 1 ||
+    date.getDate() !== d
+  ) {
+    return '';
+  }
+  return MALAY_WEEKDAYS[date.getDay()] || '';
+};
+
+const parse12hTo24h = (timeStr: string): string => {
+  const match = timeStr.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
+  if (!match) return '';
+  let hours = parseInt(match[1], 10);
+  const minutes = parseInt(match[2], 10);
+  const meridiem = match[3]?.toUpperCase();
+  if (Number.isNaN(hours) || Number.isNaN(minutes) || minutes < 0 || minutes > 59) {
+    return '';
+  }
+  if (meridiem === 'AM') {
+    if (hours === 12) hours = 0;
+  } else if (meridiem === 'PM') {
+    if (hours < 12) hours += 12;
+  }
+  if (hours < 0 || hours > 23) return '';
+  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+};
+
+const parseTimeRangeTo24h = (rangeStr: string): { start: string; end: string } => {
+  if (!rangeStr) return { start: '', end: '' };
+  const parts = rangeStr.split(/[-–]/).map(s => s.trim());
+  if (parts.length !== 2) return { start: '', end: '' };
+  return {
+    start: parse12hTo24h(parts[0]),
+    end: parse12hTo24h(parts[1]),
+  };
+};
+
+const format24hTo12h = (time24: string): string => {
+  const match = time24.trim().match(/^(\d{1,2}):(\d{2})$/);
+  if (!match) return time24;
+  const hours = parseInt(match[1], 10);
+  const minutes = parseInt(match[2], 10);
+  if (Number.isNaN(hours) || Number.isNaN(minutes) || hours < 0 || hours > 23 || minutes < 0 || minutes > 59) {
+    return time24;
+  }
+  const suffix = hours >= 12 ? 'PM' : 'AM';
+  const hour12 = hours % 12 || 12;
+  return `${hour12}:${String(minutes).padStart(2, '0')} ${suffix}`;
 };
 
 export default function KptmReplacementModal({
@@ -68,21 +139,34 @@ export default function KptmReplacementModal({
     });
   };
 
-  const updateClassDate = (
-    idx: number,
-    field: 'originalDate' | 'replacementDate',
-    val: string
-  ) => {
+  const updateClassRow = (idx: number, patch: Partial<KptmFormRow>) => {
     const nextClasses = [...data.classes];
     if (nextClasses[idx]) {
       nextClasses[idx] = {
         ...nextClasses[idx],
-        [field]: val,
+        ...patch,
       };
     }
     onChangeData({
       ...data,
       classes: nextClasses,
+    });
+  };
+
+  const updateClassTimePart = (
+    idx: number,
+    field: 'originalTime' | 'replacementTime',
+    part: 'start' | 'end',
+    new24hValue: string
+  ) => {
+    if (!new24hValue) return;
+    const currentRow = data.classes[idx];
+    if (!currentRow) return;
+    const currentRange = parseTimeRangeTo24h(currentRow[field] || '');
+    const nextStart = part === 'start' ? new24hValue : currentRange.start || new24hValue;
+    const nextEnd = part === 'end' ? new24hValue : currentRange.end || new24hValue;
+    updateClassRow(idx, {
+      [field]: `${format24hTo12h(nextStart)} - ${format24hTo12h(nextEnd)}`,
     });
   };
 
@@ -270,7 +354,7 @@ export default function KptmReplacementModal({
                   value={data.eventDate || ''}
                   onChange={e => updateField('eventDate', e.target.value)}
                   placeholder="cth: 18/11/2026 atau 18 - 19 Nov 2026"
-                  className="flex-1 h-9 px-3 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-slate-400 transition-colors"
+                  className="flex-1 min-w-0 h-9 px-3 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-none focus:border-slate-400 transition-colors"
                 />
               </div>
             </div>
@@ -303,87 +387,142 @@ export default function KptmReplacementModal({
               />
             </div>
 
-            {/* Tarikh Kelas Asal & Ganti (Per Kelas) */}
+            {/* Tarikh & Masa Kelas Asal & Ganti (Per Kelas) */}
             {data.classes.length > 0 && (
               <div className="space-y-3 pt-2 border-t border-slate-100">
-                <div className="text-[11px] font-bold text-slate-900">
-                  Tarikh Spesifik Mengikut Kelas (Pilihan)
+                <div className="space-y-0.5">
+                  <div className="text-[11px] font-bold text-slate-900">
+                    Tarikh &amp; Masa Spesifik Mengikut Kelas
+                  </div>
+                  <p className="text-[10px] text-slate-500">
+                    Ubah tarikh atau masa terus pada borang jika perlu.
+                  </p>
                 </div>
-                {data.classes.map((cls, idx) => (
-                  <div
-                    key={idx}
-                    className="p-3 bg-slate-50 rounded-2xl space-y-2 border border-slate-100 text-xs"
-                  >
-                    <div className="font-bold text-slate-900 flex justify-between">
-                      <span>
-                        #{idx + 1} {cls.groupClass}
-                      </span>
-                      <span className="text-slate-500 font-normal">
-                        {cls.replacementVenue}
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <label className="text-[10px] text-slate-500 font-medium block mb-0.5">
-                          Tarikh Asal ({cls.originalDay})
-                        </label>
-                        <div className="flex items-center gap-1.5">
+                {data.classes.map((cls, idx) => {
+                  const origRange = parseTimeRangeTo24h(cls.originalTime || '');
+                  const replRange = parseTimeRangeTo24h(cls.replacementTime || '');
+
+                  return (
+                    <div
+                      key={idx}
+                      className="p-3 bg-slate-50 rounded-2xl space-y-2.5 border border-slate-100 text-xs"
+                    >
+                      <div className="font-bold text-slate-900 flex items-center justify-between gap-2 min-w-0">
+                        <span className="truncate">
+                          #{idx + 1} {cls.groupClass}
+                        </span>
+                        <span
+                          className="text-[11px] text-slate-500 font-normal truncate shrink-0 max-w-[165px]"
+                          title={cls.replacementVenue}
+                        >
+                          {cls.replacementVenue}
+                        </span>
+                      </div>
+
+                      {/* Row 1: Tarikh Asal & Tarikh Ganti */}
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="min-w-0">
+                          <label className="text-[10px] text-slate-500 font-medium block mb-0.5 truncate">
+                            Tarikh Asal ({cls.originalDay})
+                          </label>
                           <input
                             type="date"
                             value={formatDisplayDateToIso(cls.originalDate || '')}
                             onChange={e => {
-                              if (e.target.value) {
-                                updateClassDate(idx, 'originalDate', formatIsoToDisplayDate(e.target.value));
+                              const iso = e.target.value;
+                              if (!iso) {
+                                updateClassRow(idx, { originalDate: '' });
+                                return;
                               }
+                              const nextDay = getMalayDayFromIsoDate(iso);
+                              updateClassRow(idx, {
+                                originalDate: formatIsoToDisplayDate(iso),
+                                ...(nextDay ? { originalDay: nextDay } : {}),
+                              });
                             }}
-                            className="h-8 px-1 bg-white border border-slate-200 rounded-lg text-[11px] font-medium text-slate-900 focus:outline-none focus:border-slate-400 cursor-pointer shrink-0"
-                            title="Pilih tarikh daripada kalendar"
-                          />
-                          <input
-                            type="text"
-                            value={cls.originalDate || ''}
-                            onChange={e =>
-                              updateClassDate(idx, 'originalDate', e.target.value)
-                            }
-                            placeholder="DD/MM/YYYY"
-                            className="flex-1 h-8 px-2 bg-white border border-slate-200 rounded-lg text-[11px] font-medium text-slate-900 focus:outline-none focus:border-slate-400"
+                            className="w-full min-w-0 h-8 px-2 bg-white border border-slate-200 rounded-lg text-[11px] font-medium text-slate-900 focus:outline-none focus:border-slate-400 cursor-pointer"
+                            title="Pilih tarikh asal daripada kalendar"
                           />
                         </div>
-                      </div>
-                      <div>
-                        <label className="text-[10px] text-slate-500 font-medium block mb-0.5">
-                          Tarikh Ganti ({cls.replacementDay})
-                        </label>
-                        <div className="flex items-center gap-1.5">
+                        <div className="min-w-0">
+                          <label className="text-[10px] text-slate-500 font-medium block mb-0.5 truncate">
+                            Tarikh Ganti ({cls.replacementDay})
+                          </label>
                           <input
                             type="date"
                             value={formatDisplayDateToIso(cls.replacementDate || '')}
                             onChange={e => {
-                              if (e.target.value) {
-                                updateClassDate(idx, 'replacementDate', formatIsoToDisplayDate(e.target.value));
+                              const iso = e.target.value;
+                              if (!iso) {
+                                updateClassRow(idx, { replacementDate: '' });
+                                return;
                               }
+                              const nextDay = getMalayDayFromIsoDate(iso);
+                              updateClassRow(idx, {
+                                replacementDate: formatIsoToDisplayDate(iso),
+                                ...(nextDay ? { replacementDay: nextDay } : {}),
+                              });
                             }}
-                            className="h-8 px-1 bg-white border border-slate-200 rounded-lg text-[11px] font-medium text-slate-900 focus:outline-none focus:border-slate-400 cursor-pointer shrink-0"
-                            title="Pilih tarikh daripada kalendar"
-                          />
-                          <input
-                            type="text"
-                            value={cls.replacementDate || ''}
-                            onChange={e =>
-                              updateClassDate(
-                                idx,
-                                'replacementDate',
-                                e.target.value
-                              )
-                            }
-                            placeholder="DD/MM/YYYY"
-                            className="flex-1 h-8 px-2 bg-white border border-slate-200 rounded-lg text-[11px] font-medium text-slate-900 focus:outline-none focus:border-slate-400"
+                            className="w-full min-w-0 h-8 px-2 bg-white border border-slate-200 rounded-lg text-[11px] font-medium text-slate-900 focus:outline-none focus:border-slate-400 cursor-pointer"
+                            title="Pilih tarikh ganti daripada kalendar"
                           />
                         </div>
                       </div>
+
+                      {/* Row 2: Masa Asal */}
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="w-16 shrink-0 text-[10px] font-semibold text-slate-500">
+                          Masa Asal
+                        </span>
+                        <input
+                          type="time"
+                          value={origRange.start}
+                          onChange={e =>
+                            updateClassTimePart(idx, 'originalTime', 'start', e.target.value)
+                          }
+                          aria-label="Masa mula asal"
+                          className="flex-1 min-w-0 h-8 px-2 bg-white border border-slate-200 rounded-lg text-[11px] font-medium text-slate-900 focus:outline-none focus:border-slate-400 cursor-pointer"
+                        />
+                        <span className="text-[11px] text-slate-400 shrink-0">–</span>
+                        <input
+                          type="time"
+                          value={origRange.end}
+                          onChange={e =>
+                            updateClassTimePart(idx, 'originalTime', 'end', e.target.value)
+                          }
+                          aria-label="Masa tamat asal"
+                          className="flex-1 min-w-0 h-8 px-2 bg-white border border-slate-200 rounded-lg text-[11px] font-medium text-slate-900 focus:outline-none focus:border-slate-400 cursor-pointer"
+                        />
+                      </div>
+
+                      {/* Row 3: Masa Ganti */}
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="w-16 shrink-0 text-[10px] font-semibold text-slate-500">
+                          Masa Ganti
+                        </span>
+                        <input
+                          type="time"
+                          value={replRange.start}
+                          onChange={e =>
+                            updateClassTimePart(idx, 'replacementTime', 'start', e.target.value)
+                          }
+                          aria-label="Masa mula ganti"
+                          className="flex-1 min-w-0 h-8 px-2 bg-white border border-slate-200 rounded-lg text-[11px] font-medium text-slate-900 focus:outline-none focus:border-slate-400 cursor-pointer"
+                        />
+                        <span className="text-[11px] text-slate-400 shrink-0">–</span>
+                        <input
+                          type="time"
+                          value={replRange.end}
+                          onChange={e =>
+                            updateClassTimePart(idx, 'replacementTime', 'end', e.target.value)
+                          }
+                          aria-label="Masa tamat ganti"
+                          className="flex-1 min-w-0 h-8 px-2 bg-white border border-slate-200 rounded-lg text-[11px] font-medium text-slate-900 focus:outline-none focus:border-slate-400 cursor-pointer"
+                        />
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>

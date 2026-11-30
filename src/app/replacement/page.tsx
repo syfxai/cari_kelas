@@ -1066,28 +1066,97 @@ export default function ReplacementPage() {
 
   const canSubmit = Boolean(teacher && className && selectedSourceSlot && !loading);
 
+  type KptmClassOverride = {
+    originalDate: string;
+    replacementDate: string;
+    originalDay?: string;
+    originalTime?: string;
+    replacementDay?: string;
+    replacementTime?: string;
+    replacementVenue?: string;
+  };
+
   const [kptmFormMeta, setKptmFormMeta] = useState<{
     designation: string;
     reason: string;
     eventDate: string;
     eventTime: string;
     eventVenue: string;
-    classDates: Record<number, { originalDate: string; replacementDate: string }>;
+    classOverrides: Record<number, KptmClassOverride>;
   }>({
     designation: 'Pensyarah',
     reason: '',
     eventDate: '',
     eventTime: '',
     eventVenue: '',
-    classDates: {},
+    classOverrides: {},
   });
 
+  const defaultKptmClasses: KptmFormRow[] = useMemo(() => {
+    if (plannerMode === 'multi' && selectedMultiKeys.length > 0) {
+      const items: KptmFormRow[] = [];
+      selectedMultiKeys.forEach(key => {
+        const plan = multiPlans[key];
+        if (plan) {
+          const slot = plan.sourceSlot;
+          items.push({
+            groupClass: slot.class || '-',
+            originalDate: '',
+            originalDay: DAY_LABELS[slot.day] || slot.day,
+            originalTime: `${formatTime(slot.time)} - ${formatTime(slot.timeEnd)}`,
+            replacementDate: '',
+            replacementDay: DAY_LABELS[plan.targetDay] || plan.targetDay,
+            replacementTime: `${formatTime(plan.targetTimeStart)} - ${formatTime(plan.targetTimeEnd)}`,
+            replacementVenue: plan.targetRoom || '-',
+          });
+        }
+      });
+      return items;
+    }
+
+    if (selectedSourceSlot && activeSlotOption) {
+      const roomToUse =
+        selectedRoomName ||
+        (getFilteredRooms(activeSlotOption.rooms)[0]?.name ?? 'Bilik Kosong');
+      return [
+        {
+          groupClass: className || selectedSourceSlot.class || '-',
+          originalDate: '',
+          originalDay: DAY_LABELS[selectedSourceSlot.day] || selectedSourceSlot.day,
+          originalTime: `${formatTime(selectedSourceSlot.time)} - ${formatTime(selectedSourceSlot.timeEnd)}`,
+          replacementDate: '',
+          replacementDay: DAY_LABELS[activeSlotOption.day] || activeSlotOption.day,
+          replacementTime: `${formatTime(activeSlotOption.time)} - ${formatTime(activeSlotOption.timeEnd)}`,
+          replacementVenue: roomToUse,
+        },
+      ];
+    }
+
+    return [];
+  }, [
+    plannerMode,
+    selectedMultiKeys,
+    multiPlans,
+    selectedSourceSlot,
+    activeSlotOption,
+    selectedRoomName,
+    className,
+    getFilteredRooms,
+  ]);
+
   const handleKptmDataChange = (updated: KptmDocumentData) => {
-    const nextClassDates: Record<number, { originalDate: string; replacementDate: string }> = {};
+    const nextOverrides: Record<number, KptmClassOverride> = {};
     updated.classes.forEach((c, idx) => {
-      nextClassDates[idx] = {
+      const def = defaultKptmClasses[idx];
+      nextOverrides[idx] = {
         originalDate: c.originalDate || '',
         replacementDate: c.replacementDate || '',
+        originalDay: def && c.originalDay !== def.originalDay ? c.originalDay : undefined,
+        originalTime: def && c.originalTime !== def.originalTime ? c.originalTime : undefined,
+        replacementDay: def && c.replacementDay !== def.replacementDay ? c.replacementDay : undefined,
+        replacementTime: def && c.replacementTime !== def.replacementTime ? c.replacementTime : undefined,
+        replacementVenue:
+          def && c.replacementVenue !== def.replacementVenue ? c.replacementVenue : undefined,
       };
     });
     setKptmFormMeta({
@@ -1096,49 +1165,25 @@ export default function ReplacementPage() {
       eventDate: updated.eventDate || '',
       eventTime: updated.eventTime || '',
       eventVenue: updated.eventVenue || '',
-      classDates: nextClassDates,
+      classOverrides: nextOverrides,
     });
   };
 
   const kptmDocumentData: KptmDocumentData = useMemo(() => {
-    let classes: KptmFormRow[] = [];
-
-    if (plannerMode === 'multi' && selectedMultiKeys.length > 0) {
-      const items: KptmFormRow[] = [];
-      selectedMultiKeys.forEach((key, idx) => {
-        const plan = multiPlans[key];
-        if (plan) {
-          const slot = plan.sourceSlot;
-          items.push({
-            groupClass: slot.class || '-',
-            originalDate: kptmFormMeta.classDates[idx]?.originalDate || '',
-            originalDay: DAY_LABELS[slot.day] || slot.day,
-            originalTime: `${formatTime(slot.time)} - ${formatTime(slot.timeEnd)}`,
-            replacementDate: kptmFormMeta.classDates[idx]?.replacementDate || '',
-            replacementDay: DAY_LABELS[plan.targetDay] || plan.targetDay,
-            replacementTime: `${formatTime(plan.targetTimeStart)} - ${formatTime(plan.targetTimeEnd)}`,
-            replacementVenue: plan.targetRoom || '-',
-          });
-        }
-      });
-      classes = items;
-    } else if (selectedSourceSlot && activeSlotOption) {
-      const roomToUse =
-        selectedRoomName ||
-        (getFilteredRooms(activeSlotOption.rooms)[0]?.name ?? 'Bilik Kosong');
-      classes = [
-        {
-          groupClass: className || selectedSourceSlot.class || '-',
-          originalDate: kptmFormMeta.classDates[0]?.originalDate || '',
-          originalDay: DAY_LABELS[selectedSourceSlot.day] || selectedSourceSlot.day,
-          originalTime: `${formatTime(selectedSourceSlot.time)} - ${formatTime(selectedSourceSlot.timeEnd)}`,
-          replacementDate: kptmFormMeta.classDates[0]?.replacementDate || '',
-          replacementDay: DAY_LABELS[activeSlotOption.day] || activeSlotOption.day,
-          replacementTime: `${formatTime(activeSlotOption.time)} - ${formatTime(activeSlotOption.timeEnd)}`,
-          replacementVenue: roomToUse,
-        },
-      ];
-    }
+    const classes: KptmFormRow[] = defaultKptmClasses.map((def, idx) => {
+      const ov = kptmFormMeta.classOverrides[idx];
+      if (!ov) return def;
+      return {
+        ...def,
+        originalDate: ov.originalDate || '',
+        originalDay: ov.originalDay ?? def.originalDay,
+        originalTime: ov.originalTime ?? def.originalTime,
+        replacementDate: ov.replacementDate || '',
+        replacementDay: ov.replacementDay ?? def.replacementDay,
+        replacementTime: ov.replacementTime ?? def.replacementTime,
+        replacementVenue: ov.replacementVenue ?? def.replacementVenue,
+      };
+    });
 
     return {
       lecturerName: teacher?.name || '',
@@ -1149,18 +1194,7 @@ export default function ReplacementPage() {
       eventVenue: kptmFormMeta.eventVenue,
       classes,
     };
-  }, [
-    plannerMode,
-    selectedMultiKeys,
-    multiPlans,
-    selectedSourceSlot,
-    activeSlotOption,
-    selectedRoomName,
-    className,
-    teacher,
-    kptmFormMeta,
-    getFilteredRooms,
-  ]);
+  }, [defaultKptmClasses, teacher, kptmFormMeta]);
 
   return (
     <div className="space-y-8 max-w-7xl mx-auto">
