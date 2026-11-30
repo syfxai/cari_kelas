@@ -42,9 +42,13 @@ interface ActiveTimetableMeta {
 
 const EDUPAGE_HEADERS: Record<string, string> = {
   'Content-Type': 'application/json; charset=UTF-8',
+  Accept: 'application/json, text/javascript, */*; q=0.01',
+  'Accept-Language': 'en-US,en;q=0.9',
+  Origin: 'https://kptmipoh.edupage.org',
+  Referer: 'https://kptmipoh.edupage.org/timetable/',
+  'X-Requested-With': 'XMLHttpRequest',
   'User-Agent':
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-  Referer: 'https://kptmipoh.edupage.org/',
 };
 
 const DAY_ORDER: Record<string, number> = {
@@ -264,14 +268,21 @@ export function parseEdupageData(
 async function fetchEdupageJson<T>(
   url: string,
   body: Record<string, unknown>,
-  retries: number = 2,
-  timeoutMs: number = 8500
+  deadlineMs: number = Date.now() + 22000,
+  retries: number = 1,
+  timeoutMs: number = 15000
 ): Promise<T> {
   let lastError: unknown;
 
   for (let attempt = 0; attempt <= retries; attempt += 1) {
+    const remainingMs = deadlineMs - Date.now();
+    if (remainingMs <= 1000) {
+      break;
+    }
+
+    const attemptTimeoutMs = Math.min(timeoutMs, remainingMs);
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const timer = setTimeout(() => controller.abort(), attemptTimeoutMs);
 
     try {
       const res = await fetch(url, {
@@ -284,7 +295,7 @@ async function fetchEdupageJson<T>(
 
       if (!res.ok) {
         const err = new Error(`EduPage HTTP ${res.status}`);
-        if (res.status >= 500 && attempt < retries) {
+        if (res.status >= 500 && attempt < retries && deadlineMs - Date.now() >= 3500) {
           lastError = err;
           await new Promise(resolve => setTimeout(resolve, 350));
           continue;
@@ -295,8 +306,10 @@ async function fetchEdupageJson<T>(
       return (await res.json()) as T;
     } catch (err) {
       lastError = err;
-      if (attempt < retries) {
+      if (attempt < retries && deadlineMs - Date.now() >= 3500) {
         await new Promise(resolve => setTimeout(resolve, 350));
+      } else {
+        break;
       }
     } finally {
       clearTimeout(timer);
@@ -353,47 +366,60 @@ export async function fetchLiveEdupageTimetable(
 ): Promise<RawTimetableDatabase> {
   const currentYear = new Date().getFullYear();
   const speculativeNum = (knownTtNum || '36').trim() || '36';
+  const deadlineMs = Date.now() + 22000;
 
   const ttViewerUrl = 'https://kptmipoh.edupage.org/timetable/server/ttviewer.js?__func=getTTViewerData';
   const regularttUrl = 'https://kptmipoh.edupage.org/timetable/server/regulartt.js?__func=regularttGetData';
 
-  // 1. Jalankan TTViewer + muat turun spekulatif secara selari (~3s berbanding ~11s berturutan)
+  // 1. Jalankan TTViewer + muat turun spekulatif secara selari dengan bajet masa 22s
   const [viewerSettled, speculativeSettled] = await Promise.allSettled([
-    fetchEdupageJson<EdupageApiResponse>(ttViewerUrl, {
-      __args: [null, currentYear],
-      __gsh: '00000000',
-    }),
-    fetchEdupageJson<EdupageApiResponse>(regularttUrl, {
-      __args: [null, speculativeNum],
-      __gsh: '00000000',
-    }),
+    fetchEdupageJson<EdupageApiResponse>(
+      ttViewerUrl,
+      { __args: [null, currentYear], __gsh: '00000000' },
+      deadlineMs
+    ),
+    fetchEdupageJson<EdupageApiResponse>(
+      regularttUrl,
+      { __args: [null, speculativeNum], __gsh: '00000000' },
+      deadlineMs
+    ),
   ]);
 
-  if (viewerSettled.status === 'rejected') {
-    throw new Error(
-      `Gagal menghubungi EduPage TTViewer: ${
-        viewerSettled.reason instanceof Error ? viewerSettled.reason.message : 'Ralat rangkaian'
-      }`
-    );
-  }
-
-  const resolved = resolveActiveTimetable(viewerSettled.value, speculativeNum);
+  let resolved: { ttNum: string; ttText: string };
   let rawData: EdupageApiResponse;
 
-  if (resolved.ttNum === speculativeNum && speculativeSettled.status === 'fulfilled') {
-    rawData = speculativeSettled.value;
-  } else {
-    try {
-      rawData = await fetchEdupageJson<EdupageApiResponse>(regularttUrl, {
-        __args: [null, resolved.ttNum],
-        __gsh: '00000000',
-      });
-    } catch (err) {
+  if (viewerSettled.status === 'rejected') {
+    // Jika TTViewer gagal/timeout tetapi regulartt spekulatif berjaya, teruskan dengan data spekulatif
+    if (speculativeSettled.status === 'fulfilled') {
+      resolved = { ttNum: speculativeNum, ttText: '' };
+      rawData = speculativeSettled.value;
+    } else {
+      const viewerErr =
+        viewerSettled.reason instanceof Error ? viewerSettled.reason.message : String(viewerSettled.reason);
+      const regErr =
+        speculativeSettled.reason instanceof Error ? speculativeSettled.reason.message : String(speculativeSettled.reason);
       throw new Error(
-        `Gagal memuat turun data regulartt EduPage (#${resolved.ttNum}): ${
-          err instanceof Error ? err.message : 'Ralat rangkaian'
-        }`
+        `Gagal menghubungi EduPage (TTViewer: ${viewerErr}; Regulartt: ${regErr})`
       );
+    }
+  } else {
+    resolved = resolveActiveTimetable(viewerSettled.value, speculativeNum);
+    if (resolved.ttNum === speculativeNum && speculativeSettled.status === 'fulfilled') {
+      rawData = speculativeSettled.value;
+    } else {
+      try {
+        rawData = await fetchEdupageJson<EdupageApiResponse>(
+          regularttUrl,
+          { __args: [null, resolved.ttNum], __gsh: '00000000' },
+          deadlineMs
+        );
+      } catch (err) {
+        throw new Error(
+          `Gagal memuat turun data regulartt EduPage (#${resolved.ttNum}): ${
+            err instanceof Error ? err.message : 'Ralat rangkaian'
+          }`
+        );
+      }
     }
   }
 

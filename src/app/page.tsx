@@ -196,7 +196,7 @@ export default function Home() {
         <div className="flex items-center gap-2.5">
           <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
           <span>
-            <strong className="text-slate-900 font-semibold">EduPage KPTM Ipoh:</strong> Data jadual waktu semester semasa diselaraskan secara langsung.
+            <strong className="text-slate-900 font-semibold">EduPage KPTM Ipoh:</strong> Data jadual waktu semester semasa dikemaskini secara langsung.
           </span>
         </div>
         <div className="flex items-center gap-4 shrink-0">

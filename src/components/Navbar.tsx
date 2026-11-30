@@ -96,7 +96,7 @@ export default function Navbar() {
                 />
               </svg>
               <span className="hidden sm:inline">
-                {syncing ? 'Menyegerak...' : 'Kemaskini EduPage'}
+                {syncing ? 'Mengemaskini...' : 'Kemaskini EduPage'}
               </span>
             </button>
           </div>

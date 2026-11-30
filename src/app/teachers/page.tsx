@@ -32,7 +32,7 @@ export default function TeachersPage() {
   const doScrape = useCallback(async () => {
     setScraping(true);
     setScrapeError(false);
-    setScrapeMsg('Sedang menyegerak data jadual terkini daripada EduPage KPTM...');
+    setScrapeMsg('Sedang mengemaskini data jadual terkini daripada EduPage KPTM...');
     try {
       const res = await fetch('/api/scrape', { method: 'POST', cache: 'no-store' });
       const data = await res.json();
@@ -57,7 +57,7 @@ export default function TeachersPage() {
       }
     } catch {
       setScrapeError(true);
-      setScrapeMsg('Ralat semasa menyegerak dengan pelayan EduPage.');
+      setScrapeMsg('Ralat semasa mengemaskini data daripada pelayan EduPage.');
     } finally {
       setScraping(false);
     }
@@ -167,7 +167,7 @@ export default function TeachersPage() {
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 text-xs font-medium shadow-2xs">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                 <span>
-                  Disegerak:{' '}
+                  Kemaskini:{' '}
                   {new Date(scrapedAt).toLocaleString('ms-MY', {
                     day: 'numeric',
                     month: 'short',

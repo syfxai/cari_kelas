@@ -1,0 +1,64 @@
+name: Sync EduPage Timetable
+
+on:
+  schedule:
+    # 7:00 AM MYT (UTC+8) every day
+    - cron: '0 23 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync-edupage:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Fetch latest EduPage timetable
+        run: python backend/update_timetable.py
+
+      - name: Check for real timetable changes (ignoring scrapedAt)
+        id: diff_check
+        shell: bash
+        run: |
+          python - << 'EOF'
+          import json
+          import subprocess
+          import sys
+
+          def normalize(raw):
+              data = json.loads(raw)
+              data.pop("scrapedAt", None)
+              return data
+
+          try:
+              old_raw = subprocess.check_output(
+                  ["git", "show", "HEAD:src/data/timetable.json"],
+                  text=True,
+              )
+              with open("src/data/timetable.json", "r", encoding="utf-8") as f:
+                  new_raw = f.read()
+              changed = normalize(old_raw) != normalize(new_raw)
+          except Exception:
+              changed = True
+
+          print(f"changed={str(changed).lower()}")
+          with open(sys.argv[1], "a", encoding="utf-8") as out:
+              out.write(f"changed={str(changed).lower()}\n")
+          EOF "$GITHUB_OUTPUT"
+
+      - name: Commit and push updated timetable
+        if: steps.diff_check.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/data/timetable.json backend/data/timetable.json src/data/semesters.json
+          git commit -m "chore(data): auto-sync latest EduPage KPTM timetable"
+          git push
