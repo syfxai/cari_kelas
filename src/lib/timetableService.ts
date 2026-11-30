@@ -590,15 +590,24 @@ export function getClassSchedulesForSlots(
   return result;
 }
 
-// 5. Calculate Smart Multi-Class Replacement Distribution
-export function calculateSmartMultiDistribution(
+export interface SmartMultiDistributionResult {
+  plans: Record<string, MultiPlannedSlotItem>;
+  variantIndex: number;
+  totalVariants: number;
+}
+
+// 5. Calculate Smart Multi-Class Replacement Distribution (with multi-variant cycling)
+export function calculateSmartMultiDistributionWithMeta(
   teacherName: string,
   selectedSlots: TimetableSlot[],
-  semesterId: string = 'current'
-): Record<string, MultiPlannedSlotItem> {
+  semesterId: string = 'current',
+  variant: number = 0
+): SmartMultiDistributionResult {
   const db = getTimetableDb(semesterId);
   const teacher = db.teachers.find(t => t.name.trim().toLowerCase() === teacherName.toLowerCase().trim());
-  if (!teacher || selectedSlots.length === 0) return {};
+  if (!teacher || selectedSlots.length === 0) {
+    return { plans: {}, variantIndex: 0, totalVariants: 1 };
+  }
 
   const daysToCheck = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
 
@@ -619,10 +628,14 @@ export function calculateSmartMultiDistribution(
     candidate: SmartSuggestionOption;
   }
 
+  const slotUsageCounts = new Map<string, number>();
+
   const scoreCandidate = (
     cand: SmartSuggestionOption,
     sourceSlot: TimetableSlot,
-    used: AssignedEntry[]
+    used: AssignedEntry[],
+    slotKey?: string,
+    applyDiversityPenalty: boolean = false
   ): number => {
     let score = 0;
     const dayCount = used.filter(u => u.day === cand.day).length;
@@ -636,6 +649,14 @@ export function calculateSmartMultiDistribution(
       score -= 8;
     }
     score -= Math.min(cand.availableMatchingRoomsCount, 10);
+
+    if (applyDiversityPenalty && slotKey) {
+      const slotDayTimeKey = `${slotKey}|${cand.day}|${cand.timeStart}`;
+      const slotDayKey = `${slotKey}|${cand.day}`;
+      score += (slotUsageCounts.get(slotDayTimeKey) || 0) * 180;
+      score += (slotUsageCounts.get(slotDayKey) || 0) * 45;
+    }
+
     return score;
   };
 
@@ -755,87 +776,121 @@ export function calculateSmartMultiDistribution(
     });
   });
 
-  // MRV (fewest candidates first) + bounded backtracking solver
+  // Iterative diversity-penalized MRV + bounded backtracking solver (up to MAX_VARIANTS distinct solutions)
   const orderedPools = [...poolList].sort((a, b) => a.candidates.length - b.candidates.length);
   const solvablePools = orderedPools.filter(p => p.candidates.length > 0);
 
-  const MAX_STEPS = 5000;
-  let steps = 0;
-  let bestAssignmentMap = new Map<string, AssignedEntry>();
-  const currentUsed: AssignedEntry[] = [];
+  const MAX_VARIANTS = 6;
+  const MAX_STEPS = 3000;
+  const solutions: Map<string, AssignedEntry>[] = [];
+  const seenSignatures = new Set<string>();
+  let bestPartialMap = new Map<string, AssignedEntry>();
 
-  const backtrack = (pos: number): boolean => {
-    if (currentUsed.length > bestAssignmentMap.size) {
-      bestAssignmentMap = new Map(currentUsed.map(entry => [entry.key, entry]));
-    }
-    if (pos === solvablePools.length) {
-      return true;
-    }
-    if (steps >= MAX_STEPS) {
-      return false;
-    }
+  for (let v = 0; v < MAX_VARIANTS; v += 1) {
+    let steps = 0;
+    const currentUsed: AssignedEntry[] = [];
+    const applyDiversity = v > 0;
 
-    const pool = solvablePools[pos];
-    const sortedCands = [...pool.candidates].sort(
-      (a, b) => scoreCandidate(a, pool.sourceSlot, currentUsed) - scoreCandidate(b, pool.sourceSlot, currentUsed)
-    );
-
-    for (const cand of sortedCands) {
-      steps += 1;
-      if (steps > MAX_STEPS) break;
-
-      const timeClash = currentUsed.some(
-        ua =>
-          ua.day === cand.day &&
-          slotsOverlap(
-            { time: ua.timeStart, timeEnd: ua.timeEnd },
-            { time: cand.timeStart, timeEnd: cand.timeEnd }
-          )
-      );
-      if (timeClash) continue;
-
-      let chosenRoom = cand.roomName;
-      if (cand.availableRooms && cand.availableRooms.length > 0) {
-        const freeRoom = cand.availableRooms.find(
-          r =>
-            !currentUsed.some(
-              ua =>
-                ua.day === cand.day &&
-                ua.roomName === r.name &&
-                slotsOverlap(
-                  { time: ua.timeStart, timeEnd: ua.timeEnd },
-                  { time: cand.timeStart, timeEnd: cand.timeEnd }
-                )
-            )
-        );
-        if (!freeRoom) continue;
-        chosenRoom = freeRoom.name;
+    const backtrack = (pos: number): boolean => {
+      if (v === 0 && currentUsed.length > bestPartialMap.size) {
+        bestPartialMap = new Map(currentUsed.map(entry => [entry.key, entry]));
       }
-
-      const assignedCandidate: SmartSuggestionOption = {
-        ...cand,
-        roomName: chosenRoom,
-      };
-      const entry: AssignedEntry = {
-        key: pool.key,
-        day: cand.day,
-        timeStart: cand.timeStart,
-        timeEnd: cand.timeEnd,
-        roomName: chosenRoom,
-        candidate: assignedCandidate,
-      };
-
-      currentUsed.push(entry);
-      if (backtrack(pos + 1)) {
+      if (pos === solvablePools.length) {
+        const signature = poolList
+          .map(p => {
+            const match = currentUsed.find(entry => entry.key === p.key);
+            return match ? `${p.key}:${match.day}@${match.timeStart}` : `${p.key}:NONE`;
+          })
+          .join(';');
+        if (seenSignatures.has(signature)) {
+          return false;
+        }
+        seenSignatures.add(signature);
+        solutions.push(new Map(currentUsed.map(entry => [entry.key, entry])));
         return true;
       }
-      currentUsed.pop();
-    }
+      if (steps >= MAX_STEPS) {
+        return false;
+      }
 
-    return false;
-  };
+      const pool = solvablePools[pos];
+      const sortedCands = [...pool.candidates].sort(
+        (a, b) =>
+          scoreCandidate(a, pool.sourceSlot, currentUsed, pool.key, applyDiversity) -
+          scoreCandidate(b, pool.sourceSlot, currentUsed, pool.key, applyDiversity)
+      );
 
-  backtrack(0);
+      for (const cand of sortedCands) {
+        steps += 1;
+        if (steps > MAX_STEPS) break;
+
+        const timeClash = currentUsed.some(
+          ua =>
+            ua.day === cand.day &&
+            slotsOverlap(
+              { time: ua.timeStart, timeEnd: ua.timeEnd },
+              { time: cand.timeStart, timeEnd: cand.timeEnd }
+            )
+        );
+        if (timeClash) continue;
+
+        let chosenRoom = cand.roomName;
+        if (cand.availableRooms && cand.availableRooms.length > 0) {
+          const freeRoom = cand.availableRooms.find(
+            r =>
+              !currentUsed.some(
+                ua =>
+                  ua.day === cand.day &&
+                  ua.roomName === r.name &&
+                  slotsOverlap(
+                    { time: ua.timeStart, timeEnd: ua.timeEnd },
+                    { time: cand.timeStart, timeEnd: cand.timeEnd }
+                  )
+              )
+          );
+          if (!freeRoom) continue;
+          chosenRoom = freeRoom.name;
+        }
+
+        const assignedCandidate: SmartSuggestionOption = {
+          ...cand,
+          roomName: chosenRoom,
+        };
+        const entry: AssignedEntry = {
+          key: pool.key,
+          day: cand.day,
+          timeStart: cand.timeStart,
+          timeEnd: cand.timeEnd,
+          roomName: chosenRoom,
+          candidate: assignedCandidate,
+        };
+
+        currentUsed.push(entry);
+        if (backtrack(pos + 1)) {
+          return true;
+        }
+        currentUsed.pop();
+      }
+
+      return false;
+    };
+
+    const found = solvablePools.length > 0 && backtrack(0);
+    if (!found) break;
+
+    const latestSolution = solutions[solutions.length - 1];
+    latestSolution.forEach((entry, key) => {
+      const slotDayTimeKey = `${key}|${entry.day}|${entry.timeStart}`;
+      const slotDayKey = `${key}|${entry.day}`;
+      slotUsageCounts.set(slotDayTimeKey, (slotUsageCounts.get(slotDayTimeKey) || 0) + 1);
+      slotUsageCounts.set(slotDayKey, (slotUsageCounts.get(slotDayKey) || 0) + 1);
+    });
+  }
+
+  const totalVariants = solutions.length > 0 ? solutions.length : 1;
+  const activeVariant =
+    solutions.length > 0 ? ((Math.floor(variant) % totalVariants) + totalVariants) % totalVariants : 0;
+  const bestAssignmentMap = solutions.length > 0 ? solutions[activeVariant] : bestPartialMap;
 
   const finalChosenMap = new Map<string, { candidate: SmartSuggestionOption; noFreeSlot: boolean }>();
   const finalUsedEntries: AssignedEntry[] = Array.from(bestAssignmentMap.values());
@@ -943,5 +998,18 @@ export function calculateSmartMultiDistribution(
     };
   });
 
-  return resultMap;
+  return {
+    plans: resultMap,
+    variantIndex: activeVariant,
+    totalVariants,
+  };
+}
+
+export function calculateSmartMultiDistribution(
+  teacherName: string,
+  selectedSlots: TimetableSlot[],
+  semesterId: string = 'current',
+  variant: number = 0
+): Record<string, MultiPlannedSlotItem> {
+  return calculateSmartMultiDistributionWithMeta(teacherName, selectedSlots, semesterId, variant).plans;
 }

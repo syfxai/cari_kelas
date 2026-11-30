@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
-  calculateSmartMultiDistribution,
+  calculateSmartMultiDistributionWithMeta,
   ensureCloudDbLoaded,
   getClassSchedulesForSlots,
 } from '@/lib/timetableService';
@@ -9,7 +9,11 @@ import type { TimetableSlot } from '@/lib/types';
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { teacher, slots } = body as { teacher: string; slots: TimetableSlot[] };
+    const { teacher, slots, variant } = body as {
+      teacher: string;
+      slots: TimetableSlot[];
+      variant?: number;
+    };
 
     if (!teacher || !slots || !Array.isArray(slots)) {
       return NextResponse.json(
@@ -20,13 +24,16 @@ export async function POST(request: NextRequest) {
 
     const semester = request.nextUrl.searchParams.get('semester') || request.cookies.get('kptm_semester')?.value || 'current';
     await ensureCloudDbLoaded(semester);
-    const distribution = calculateSmartMultiDistribution(teacher, slots, semester);
+    const variantNum = typeof variant === 'number' && Number.isFinite(variant) ? variant : 0;
+    const distributionResult = calculateSmartMultiDistributionWithMeta(teacher, slots, semester, variantNum);
     const classSchedules = getClassSchedulesForSlots(slots, semester);
 
     return NextResponse.json({
       success: true,
-      data: distribution,
+      data: distributionResult.plans,
       classSchedules,
+      variantIndex: distributionResult.variantIndex,
+      totalVariants: distributionResult.totalVariants,
       semester,
     });
   } catch (error) {

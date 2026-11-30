@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState, useRef } from 'react';
+import { useEffect, useMemo, useState, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import {
   DAY_LABELS,
@@ -14,6 +14,12 @@ import {
   type TimetableSlot,
 } from '@/lib/types';
 import { parseRoomBadge } from '@/lib/roomUtils';
+import KptmReplacementDocument, {
+  type KptmDocumentData,
+  type KptmFormRow,
+} from '@/components/KptmReplacementDocument';
+import KptmReplacementModal from '@/components/KptmReplacementModal';
+import OwnerUnlockModal from '@/components/OwnerUnlockModal';
 
 const STORAGE_KEYS = {
   TEACHER: 'kptm_replacement_teacher',
@@ -130,6 +136,8 @@ export default function ReplacementPage() {
   const [selectedMultiKeys, setSelectedMultiKeys] = useState<string[]>([]);
   const [multiPlans, setMultiPlans] = useState<Record<string, MultiPlannedSlotItem>>({});
   const [classSchedules, setClassSchedules] = useState<Record<string, TimetableSlot[]>>({});
+  const [multiVariantIndex, setMultiVariantIndex] = useState<number>(0);
+  const [multiTotalVariants, setMultiTotalVariants] = useState<number>(1);
   const multiRequestIdRef = useRef<number>(0);
 
   // View & Filter States (Single Mode)
@@ -143,6 +151,75 @@ export default function ReplacementPage() {
   const [activeSlotOption, setActiveSlotOption] = useState<ReplacementOption | null>(null);
   const [selectedRoomName, setSelectedRoomName] = useState<string>('');
   const detailsPanelRef = useRef<HTMLDivElement>(null);
+
+  // Owner Mode & Official KPTM Form States
+  const [isOwnerAuthorized, setIsOwnerAuthorized] = useState<boolean>(false);
+  const [isPublicKptmForm, setIsPublicKptmForm] = useState<boolean>(false);
+  const [isOwnerModalOpen, setIsOwnerModalOpen] = useState<boolean>(false);
+  const [isKptmModalOpen, setIsKptmModalOpen] = useState<boolean>(false);
+  const ownerTapCountRef = useRef<number>(0);
+  const ownerTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const checkOwnerStatus = async () => {
+      try {
+        const res = await fetch('/api/owner/auth', { cache: 'no-store' });
+        const data = await res.json();
+        if (isMounted && data.success) {
+          setIsOwnerAuthorized(Boolean(data.authorized));
+          setIsPublicKptmForm(Boolean(data.isPublic));
+        }
+      } catch {
+        // Fail closed
+      }
+    };
+
+    checkOwnerStatus();
+
+    if (typeof window !== 'undefined') {
+      const urlParams = new URLSearchParams(window.location.search);
+      if (urlParams.get('owner') === '1') {
+        setIsOwnerModalOpen(true);
+        urlParams.delete('owner');
+        const nextQuery = urlParams.toString();
+        const nextUrl = `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ''}${window.location.hash}`;
+        window.history.replaceState({}, '', nextUrl);
+      }
+    }
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsOwnerModalOpen(prev => !prev);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      isMounted = false;
+      window.removeEventListener('keydown', handleKeyDown);
+      if (ownerTapTimerRef.current) {
+        clearTimeout(ownerTapTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleOwnerBadgeTap = () => {
+    ownerTapCountRef.current += 1;
+    if (ownerTapTimerRef.current) {
+      clearTimeout(ownerTapTimerRef.current);
+    }
+    if (ownerTapCountRef.current >= 5) {
+      ownerTapCountRef.current = 0;
+      setIsOwnerModalOpen(true);
+      return;
+    }
+    ownerTapTimerRef.current = setTimeout(() => {
+      ownerTapCountRef.current = 0;
+    }, 2500);
+  };
 
   // 1. Initial Load: Fetch all teacher names and restore from URL query param or localStorage
   useEffect(() => {
@@ -281,6 +358,8 @@ export default function ReplacementPage() {
     setSelectedMultiKeys([]);
     setMultiPlans({});
     setClassSchedules({});
+    setMultiVariantIndex(0);
+    setMultiTotalVariants(1);
     setMessage('');
 
     if (typeof window !== 'undefined') {
@@ -380,6 +459,8 @@ export default function ReplacementPage() {
     setSelectedMultiKeys([]);
     setMultiPlans({});
     setClassSchedules({});
+    setMultiVariantIndex(0);
+    setMultiTotalVariants(1);
     setMessage('');
     if (typeof window !== 'undefined') {
       localStorage.removeItem(STORAGE_KEYS.TEACHER);
@@ -448,7 +529,7 @@ export default function ReplacementPage() {
   };
 
   // Filter rooms for a slot based on room filters
-  const getFilteredRooms = (rooms?: RoomOption[]) => {
+  const getFilteredRooms = useCallback((rooms?: RoomOption[]) => {
     if (!rooms) return [];
     return rooms.filter(room => {
       if (excludeOnline && room.isOnline) return false;
@@ -458,7 +539,7 @@ export default function ReplacementPage() {
       }
       return true;
     });
-  };
+  }, [excludeOnline, roomCategoryFilter, roomSearchQuery]);
 
   // Map Available and Conflicts into Matrix Lookup: day -> time -> option
   const matrixData = useMemo(() => {
@@ -539,13 +620,15 @@ export default function ReplacementPage() {
   // ==================== MULTI-CLASS PLANNER HANDLERS ====================
 
   // Auto-distribute slots intelligently via API
-  const applySmartDistribution = async (slotsToPlan: TimetableSlot[]) => {
+  const applySmartDistribution = async (slotsToPlan: TimetableSlot[], variant: number = 0) => {
     const reqId = ++multiRequestIdRef.current;
 
     if (!teacher || slotsToPlan.length === 0) {
       setSelectedMultiKeys([]);
       setMultiPlans({});
       setClassSchedules({});
+      setMultiVariantIndex(0);
+      setMultiTotalVariants(1);
       return;
     }
 
@@ -557,6 +640,7 @@ export default function ReplacementPage() {
         body: JSON.stringify({
           teacher: teacher.name,
           slots: slotsToPlan,
+          variant,
         }),
       });
 
@@ -566,6 +650,8 @@ export default function ReplacementPage() {
       if (data.success && data.data) {
         setMultiPlans(data.data);
         setClassSchedules(data.classSchedules || {});
+        setMultiVariantIndex(typeof data.variantIndex === 'number' ? data.variantIndex : 0);
+        setMultiTotalVariants(typeof data.totalVariants === 'number' ? data.totalVariants : 1);
       }
     } catch (err) {
       console.error('Smart distribution error:', err);
@@ -593,7 +679,7 @@ export default function ReplacementPage() {
         const k = `${s.day}-${s.time}-${s.timeEnd}-${s.subject}-${s.class}`;
         return nextKeys.includes(k);
       });
-      applySmartDistribution(currentSelectedSlots);
+      applySmartDistribution(currentSelectedSlots, 0);
     }
   };
 
@@ -602,7 +688,7 @@ export default function ReplacementPage() {
       s => `${s.day}-${s.time}-${s.timeEnd}-${s.subject}-${s.class}`
     );
     setSelectedMultiKeys(allKeys);
-    applySmartDistribution(allTeacherSlots);
+    applySmartDistribution(allTeacherSlots, 0);
   };
 
   const clearAllMultiSelections = () => {
@@ -610,6 +696,8 @@ export default function ReplacementPage() {
     setSelectedMultiKeys([]);
     setMultiPlans({});
     setClassSchedules({});
+    setMultiVariantIndex(0);
+    setMultiTotalVariants(1);
   };
 
   const applySuggestionToSlot = (key: string, suggestion: SmartSuggestionOption) => {
@@ -977,12 +1065,111 @@ export default function ReplacementPage() {
 
   const canSubmit = Boolean(teacher && className && selectedSourceSlot && !loading);
 
+  const [kptmFormMeta, setKptmFormMeta] = useState<{
+    designation: string;
+    reason: string;
+    eventDate: string;
+    eventTime: string;
+    eventVenue: string;
+    classDates: Record<number, { originalDate: string; replacementDate: string }>;
+  }>({
+    designation: 'Pensyarah',
+    reason: '',
+    eventDate: '',
+    eventTime: '',
+    eventVenue: '',
+    classDates: {},
+  });
+
+  const handleKptmDataChange = (updated: KptmDocumentData) => {
+    const nextClassDates: Record<number, { originalDate: string; replacementDate: string }> = {};
+    updated.classes.forEach((c, idx) => {
+      nextClassDates[idx] = {
+        originalDate: c.originalDate || '',
+        replacementDate: c.replacementDate || '',
+      };
+    });
+    setKptmFormMeta({
+      designation: updated.designation || 'Pensyarah',
+      reason: updated.reason || '',
+      eventDate: updated.eventDate || '',
+      eventTime: updated.eventTime || '',
+      eventVenue: updated.eventVenue || '',
+      classDates: nextClassDates,
+    });
+  };
+
+  const kptmDocumentData: KptmDocumentData = useMemo(() => {
+    let classes: KptmFormRow[] = [];
+
+    if (plannerMode === 'multi' && selectedMultiKeys.length > 0) {
+      const items: KptmFormRow[] = [];
+      selectedMultiKeys.forEach((key, idx) => {
+        const plan = multiPlans[key];
+        if (plan) {
+          const slot = plan.sourceSlot;
+          items.push({
+            groupClass: slot.class || '-',
+            originalDate: kptmFormMeta.classDates[idx]?.originalDate || '',
+            originalDay: DAY_LABELS[slot.day] || slot.day,
+            originalTime: `${formatTime(slot.time)} - ${formatTime(slot.timeEnd)}`,
+            replacementDate: kptmFormMeta.classDates[idx]?.replacementDate || '',
+            replacementDay: DAY_LABELS[plan.targetDay] || plan.targetDay,
+            replacementTime: `${formatTime(plan.targetTimeStart)} - ${formatTime(plan.targetTimeEnd)}`,
+            replacementVenue: plan.targetRoom || '-',
+          });
+        }
+      });
+      classes = items;
+    } else if (selectedSourceSlot && activeSlotOption) {
+      const roomToUse =
+        selectedRoomName ||
+        (getFilteredRooms(activeSlotOption.rooms)[0]?.name ?? 'Bilik Kosong');
+      classes = [
+        {
+          groupClass: className || selectedSourceSlot.class || '-',
+          originalDate: kptmFormMeta.classDates[0]?.originalDate || '',
+          originalDay: DAY_LABELS[selectedSourceSlot.day] || selectedSourceSlot.day,
+          originalTime: `${formatTime(selectedSourceSlot.time)} - ${formatTime(selectedSourceSlot.timeEnd)}`,
+          replacementDate: kptmFormMeta.classDates[0]?.replacementDate || '',
+          replacementDay: DAY_LABELS[activeSlotOption.day] || activeSlotOption.day,
+          replacementTime: `${formatTime(activeSlotOption.time)} - ${formatTime(activeSlotOption.timeEnd)}`,
+          replacementVenue: roomToUse,
+        },
+      ];
+    }
+
+    return {
+      lecturerName: teacher?.name || '',
+      designation: kptmFormMeta.designation,
+      reason: kptmFormMeta.reason,
+      eventDate: kptmFormMeta.eventDate,
+      eventTime: kptmFormMeta.eventTime,
+      eventVenue: kptmFormMeta.eventVenue,
+      classes,
+    };
+  }, [
+    plannerMode,
+    selectedMultiKeys,
+    multiPlans,
+    selectedSourceSlot,
+    activeSlotOption,
+    selectedRoomName,
+    className,
+    teacher,
+    kptmFormMeta,
+    getFilteredRooms,
+  ]);
+
   return (
     <div className="space-y-8 max-w-7xl mx-auto">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 print:hidden">
         <div className="space-y-1">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-100 text-slate-800 text-xs font-semibold">
+          <div
+            onClick={handleOwnerBadgeTap}
+            className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-100 text-slate-800 text-xs font-semibold select-none"
+          >
             <span className="w-2 h-2 rounded-full bg-[#3f8ceb] animate-pulse" />
             <span>Penjana Kelas Ganti Pintar</span>
           </div>
@@ -994,14 +1181,26 @@ export default function ReplacementPage() {
           </p>
         </div>
 
-        {(teacherName || className || sourceKey || selectedMultiKeys.length > 0) && (
-          <button
-            onClick={handleReset}
-            className="self-start sm:self-auto text-xs font-semibold text-slate-700 hover:text-slate-950 px-4 py-2 rounded-xl border border-slate-900 bg-transparent hover:bg-slate-900 hover:text-white hover:scale-[1.02] transition-all duration-200 cursor-pointer"
-          >
-            Set Semula Pilihan
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          {isOwnerAuthorized && !isPublicKptmForm && (
+            <button
+              type="button"
+              onClick={() => setIsOwnerModalOpen(true)}
+              className="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 px-3 py-2 rounded-xl transition-all cursor-pointer inline-flex items-center gap-1.5"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+              <span>Mod Pemilik</span>
+            </button>
+          )}
+          {(teacherName || className || sourceKey || selectedMultiKeys.length > 0) && (
+            <button
+              onClick={handleReset}
+              className="text-xs font-semibold text-slate-700 hover:text-slate-950 px-4 py-2 rounded-xl border border-slate-900 bg-transparent hover:bg-slate-900 hover:text-white hover:scale-[1.02] transition-all duration-200 cursor-pointer"
+            >
+              Set Semula Pilihan
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Mode Switcher Toggle (Standard vs Lanjutan) */}
@@ -1504,7 +1703,21 @@ export default function ReplacementPage() {
                         </h3>
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {isOwnerAuthorized && (
+                          <button
+                            type="button"
+                            onClick={() => setIsKptmModalOpen(true)}
+                            className="h-10 px-4 bg-slate-900 hover:bg-black text-white rounded-xl text-xs font-bold shadow-xs hover:shadow-sm hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center gap-2 cursor-pointer"
+                          >
+                            <img
+                              src="/icons/kptm_logo.png"
+                              alt="KPTM"
+                              className="w-4 h-4 object-contain shrink-0"
+                            />
+                            <span>Borang Rasmi KPTM</span>
+                          </button>
+                        )}
                         <button
                           onClick={handleCopyMemo}
                           className="h-10 px-5 bg-[#29a71a] hover:bg-[#239217] text-white rounded-xl text-xs font-bold shadow-xs hover:shadow-sm hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center gap-2 cursor-pointer"
@@ -1793,6 +2006,11 @@ export default function ReplacementPage() {
                 </div>
 
                 <div className="flex items-center gap-2">
+                  {multiTotalVariants > 1 && (
+                    <span className="bg-slate-100 text-slate-700 border border-slate-200/80 px-2.5 py-1.5 rounded-xl text-[11px] font-bold">
+                      Variasi {multiVariantIndex + 1} / {multiTotalVariants}
+                    </span>
+                  )}
                   <button
                     type="button"
                     onClick={() => {
@@ -1800,7 +2018,11 @@ export default function ReplacementPage() {
                         const k = `${s.day}-${s.time}-${s.timeEnd}-${s.subject}-${s.class}`;
                         return selectedMultiKeys.includes(k);
                       });
-                      applySmartDistribution(selectedSlots);
+                      const nextVariant =
+                        multiTotalVariants > 1
+                          ? (multiVariantIndex + 1) % multiTotalVariants
+                          : multiVariantIndex + 1;
+                      applySmartDistribution(selectedSlots, nextVariant);
                     }}
                     disabled={autoPlanningLoading}
                     className="px-3.5 py-2 bg-[#3f8ceb] hover:bg-[#3280e2] text-white rounded-xl text-xs font-semibold shadow-xs hover:scale-[1.02] transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
@@ -2420,6 +2642,21 @@ export default function ReplacementPage() {
 
                 {/* Export / Download Buttons Bar */}
                 <div className="flex flex-wrap items-center gap-2">
+                  {isOwnerAuthorized && (
+                    <button
+                      type="button"
+                      onClick={() => setIsKptmModalOpen(true)}
+                      className="h-10 px-4 bg-[#3f8ceb] hover:bg-[#3280e2] text-white rounded-xl text-xs font-bold shadow-sm hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center gap-2 cursor-pointer"
+                    >
+                      <img
+                        src="/icons/kptm_logo.png"
+                        alt="KPTM"
+                        className="w-4 h-4 object-contain shrink-0 bg-white rounded-full p-0.5"
+                      />
+                      <span>Borang Rasmi KPTM</span>
+                    </button>
+                  )}
+
                   <button
                     onClick={handlePrintSchedule}
                     className="h-10 px-4 bg-slate-900 hover:bg-black text-white rounded-xl text-xs font-semibold shadow-sm hover:scale-[1.02] transition-all flex items-center gap-2 cursor-pointer"
@@ -2520,98 +2757,133 @@ export default function ReplacementPage() {
       )}
 
       {/* ========================================================================= */}
-      {/* ============ PRINT-ONLY OFFICIAL DOCUMENT TEMPLATE (A4 PRINT VIEW) ====== */}
+      {/* ============ PRINT-ONLY DOCUMENT VIEW (OFFICIAL OR GENERIC A4) ========== */}
       {/* ========================================================================= */}
-      <div className="hidden print:block font-sans text-black p-8 max-w-4xl mx-auto space-y-6">
-        {/* Official Letterhead */}
-        <div className="border-b-2 border-slate-900 pb-4 flex items-center justify-between">
-          <div className="space-y-1">
-            <h1 className="text-xl font-extrabold uppercase tracking-wide">KOLEJ POLY-TECH MARA IPOH</h1>
-            <h2 className="text-sm font-bold text-slate-800 uppercase">BORANG PENJADUALAN KELAS GANTI PENSYARAH</h2>
-            <p className="text-xs text-slate-600">Sistem Pintar Cari Kelas & Penjadualan Akademik KPTM</p>
-          </div>
-          <div className="text-right text-xs space-y-0.5">
-            <div><strong>Tarikh Dicetak:</strong> {new Date().toLocaleDateString('ms-MY', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
-            <div><strong>Jumlah Sesi Ganti:</strong> {selectedMultiKeys.length > 0 ? selectedMultiKeys.length : (selectedSourceSlot ? 1 : 0)} Kelas</div>
-          </div>
+      {isOwnerAuthorized && isKptmModalOpen ? (
+        <div className="hidden print:block m-0 p-0">
+          <KptmReplacementDocument data={kptmDocumentData} />
         </div>
-
-        {/* Lecturer Details */}
-        <div className="p-4 bg-slate-50 border border-slate-300 rounded-lg text-xs grid grid-cols-2 gap-3">
-          <div><strong>Nama Pensyarah:</strong> {teacher?.name || '-'}</div>
-          <div><strong>Kampus / Kolej:</strong> KPTM Ipoh</div>
-          <div><strong>Tarikh Sesi Ganti:</strong> Sepanjang Minggu / Sesi Semasa</div>
-          <div><strong>Status Pengesahan:</strong> Dijana Secara Digital</div>
-        </div>
-
-        {/* Table of Classes */}
-        <table className="w-full text-xs border-collapse border border-slate-400">
-          <thead>
-            <tr className="bg-slate-100 text-slate-900 font-bold">
-              <th className="border border-slate-400 p-2 text-center w-8">No</th>
-              <th className="border border-slate-400 p-2 text-left">Kumpulan Kelas</th>
-              <th className="border border-slate-400 p-2 text-left">Subjek</th>
-              <th className="border border-slate-400 p-2 text-left">Waktu & Bilik Asal</th>
-              <th className="border border-slate-400 p-2 text-left">Waktu Ganti Baharu</th>
-              <th className="border border-slate-400 p-2 text-left">Bilik Ganti</th>
-            </tr>
-          </thead>
-          <tbody>
-            {selectedMultiKeys.length > 0 ? (
-              selectedMultiKeys.map((key, idx) => {
-                const plan = multiPlans[key];
-                if (!plan) return null;
-                const slot = plan.sourceSlot;
-                return (
-                  <tr key={key}>
-                    <td className="border border-slate-400 p-2 text-center font-bold">{idx + 1}</td>
-                    <td className="border border-slate-400 p-2 font-bold">{slot.class}</td>
-                    <td className="border border-slate-400 p-2">{slot.subject}</td>
-                    <td className="border border-slate-400 p-2">{DAY_LABELS[slot.day] || slot.day}, {formatTime(slot.time)} - {formatTime(slot.timeEnd)} ({slot.classroom || '-'})</td>
-                    <td className="border border-slate-400 p-2 font-semibold">{DAY_LABELS[plan.targetDay] || plan.targetDay}, {formatTime(plan.targetTimeStart)} - {formatTime(plan.targetTimeEnd)}</td>
-                    <td className="border border-slate-400 p-2 font-bold">{plan.targetRoom}</td>
-                  </tr>
-                );
-              })
-            ) : selectedSourceSlot && activeSlotOption ? (
-              <tr>
-                <td className="border border-slate-400 p-2 text-center font-bold">1</td>
-                <td className="border border-slate-400 p-2 font-bold">{className}</td>
-                <td className="border border-slate-400 p-2">{selectedSourceSlot.subject}</td>
-                <td className="border border-slate-400 p-2">{formatSlot(selectedSourceSlot)} ({selectedSourceSlot.classroom || '-'})</td>
-                <td className="border border-slate-400 p-2 font-semibold">{DAY_LABELS[activeSlotOption.day] || activeSlotOption.day}, {formatTime(activeSlotOption.time)} - {formatTime(activeSlotOption.timeEnd)}</td>
-                <td className="border border-slate-400 p-2 font-bold">{selectedRoomName || 'Bilik Kosong'}</td>
-              </tr>
-            ) : (
-              <tr>
-                <td colSpan={6} className="border border-slate-400 p-4 text-center text-slate-500">
-                  Tiada kelas ganti dipilih.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-
-        {/* Verification & Signatures */}
-        <div className="pt-12 grid grid-cols-2 gap-12 text-xs">
-          <div className="space-y-12">
-            <div>Disediakan oleh:</div>
-            <div className="border-t border-slate-400 pt-1">
-              <div><strong>{teacher?.name || 'Nama Pensyarah'}</strong></div>
-              <div className="text-slate-500">Pensyarah Kursus</div>
-              <div className="text-slate-500">Tarikh: _________________</div>
+      ) : (
+        <div className="hidden print:block font-sans text-black p-8 max-w-4xl mx-auto space-y-6">
+          {/* Official Letterhead */}
+          <div className="border-b-2 border-slate-900 pb-4 flex items-center justify-between">
+            <div className="space-y-1">
+              <h1 className="text-xl font-extrabold uppercase tracking-wide">KOLEJ POLY-TECH MARA IPOH</h1>
+              <h2 className="text-sm font-bold text-slate-800 uppercase">BORANG PENJADUALAN KELAS GANTI PENSYARAH</h2>
+              <p className="text-xs text-slate-600">Sistem Pintar Cari Kelas & Penjadualan Akademik KPTM</p>
+            </div>
+            <div className="text-right text-xs space-y-0.5">
+              <div><strong>Tarikh Dicetak:</strong> {new Date().toLocaleDateString('ms-MY', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
+              <div><strong>Jumlah Sesi Ganti:</strong> {selectedMultiKeys.length > 0 ? selectedMultiKeys.length : (selectedSourceSlot ? 1 : 0)} Kelas</div>
             </div>
           </div>
-          <div className="space-y-12">
-            <div>Disahkan oleh:</div>
-            <div className="border-t border-slate-400 pt-1">
-              <div><strong>Ketua Program / HEP</strong></div>
-              <div className="text-slate-500">Kolej Poly-Tech MARA Ipoh</div>
-              <div className="text-slate-500">Tarikh: _________________</div>
+
+          {/* Lecturer Details */}
+          <div className="p-4 bg-slate-50 border border-slate-300 rounded-lg text-xs grid grid-cols-2 gap-3">
+            <div><strong>Nama Pensyarah:</strong> {teacher?.name || '-'}</div>
+            <div><strong>Kampus / Kolej:</strong> KPTM Ipoh</div>
+            <div><strong>Tarikh Sesi Ganti:</strong> Sepanjang Minggu / Sesi Semasa</div>
+            <div><strong>Status Pengesahan:</strong> Dijana Secara Digital</div>
+          </div>
+
+          {/* Table of Classes */}
+          <table className="w-full text-xs border-collapse border border-slate-400">
+            <thead>
+              <tr className="bg-slate-100 text-slate-900 font-bold">
+                <th className="border border-slate-400 p-2 text-center w-8">No</th>
+                <th className="border border-slate-400 p-2 text-left">Kumpulan Kelas</th>
+                <th className="border border-slate-400 p-2 text-left">Subjek</th>
+                <th className="border border-slate-400 p-2 text-left">Waktu & Bilik Asal</th>
+                <th className="border border-slate-400 p-2 text-left">Waktu Ganti Baharu</th>
+                <th className="border border-slate-400 p-2 text-left">Bilik Ganti</th>
+              </tr>
+            </thead>
+            <tbody>
+              {selectedMultiKeys.length > 0 ? (
+                selectedMultiKeys.map((key, idx) => {
+                  const plan = multiPlans[key];
+                  if (!plan) return null;
+                  const slot = plan.sourceSlot;
+                  return (
+                    <tr key={key}>
+                      <td className="border border-slate-400 p-2 text-center font-bold">{idx + 1}</td>
+                      <td className="border border-slate-400 p-2 font-bold">{slot.class}</td>
+                      <td className="border border-slate-400 p-2">{slot.subject}</td>
+                      <td className="border border-slate-400 p-2">{DAY_LABELS[slot.day] || slot.day}, {formatTime(slot.time)} - {formatTime(slot.timeEnd)} ({slot.classroom || '-'})</td>
+                      <td className="border border-slate-400 p-2 font-semibold">{DAY_LABELS[plan.targetDay] || plan.targetDay}, {formatTime(plan.targetTimeStart)} - {formatTime(plan.targetTimeEnd)}</td>
+                      <td className="border border-slate-400 p-2 font-bold">{plan.targetRoom}</td>
+                    </tr>
+                  );
+                })
+              ) : selectedSourceSlot && activeSlotOption ? (
+                <tr>
+                  <td className="border border-slate-400 p-2 text-center font-bold">1</td>
+                  <td className="border border-slate-400 p-2 font-bold">{className}</td>
+                  <td className="border border-slate-400 p-2">{selectedSourceSlot.subject}</td>
+                  <td className="border border-slate-400 p-2">{formatSlot(selectedSourceSlot)} ({selectedSourceSlot.classroom || '-'})</td>
+                  <td className="border border-slate-400 p-2 font-semibold">{DAY_LABELS[activeSlotOption.day] || activeSlotOption.day}, {formatTime(activeSlotOption.time)} - {formatTime(activeSlotOption.timeEnd)}</td>
+                  <td className="border border-slate-400 p-2 font-bold">{selectedRoomName || 'Bilik Kosong'}</td>
+                </tr>
+              ) : (
+                <tr>
+                  <td colSpan={6} className="border border-slate-400 p-4 text-center text-slate-500">
+                    Tiada kelas ganti dipilih.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+
+          {/* Verification & Signatures */}
+          <div className="pt-12 grid grid-cols-2 gap-12 text-xs">
+            <div className="space-y-12">
+              <div>Disediakan oleh:</div>
+              <div className="border-t border-slate-400 pt-1">
+                <div><strong>{teacher?.name || 'Nama Pensyarah'}</strong></div>
+                <div className="text-slate-500">Pensyarah Kursus</div>
+                <div className="text-slate-500">Tarikh: _________________</div>
+              </div>
+            </div>
+            <div className="space-y-12">
+              <div>Disahkan oleh:</div>
+              <div className="border-t border-slate-400 pt-1">
+                <div><strong>Ketua Program / HEP</strong></div>
+                <div className="text-slate-500">Kolej Poly-Tech MARA Ipoh</div>
+                <div className="text-slate-500">Tarikh: _________________</div>
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* ============ INTERACTIVE KPTM OFFICIAL FORM PREVIEW & EDIT MODAL ======== */}
+      {/* ========================================================================= */}
+      {isOwnerAuthorized && isKptmModalOpen && (
+        <KptmReplacementModal
+          isOpen={isKptmModalOpen}
+          onClose={() => setIsKptmModalOpen(false)}
+          data={kptmDocumentData}
+          onChangeData={handleKptmDataChange}
+        />
+      )}
+
+      {/* ========================================================================= */}
+      {/* ============ OWNER UNLOCK / LOCK MODAL (DISCREET ACCESS) ================ */}
+      {/* ========================================================================= */}
+      {isOwnerModalOpen && (
+        <OwnerUnlockModal
+          isOpen={isOwnerModalOpen}
+          onClose={() => setIsOwnerModalOpen(false)}
+          isAuthorized={isOwnerAuthorized}
+          onAuthChanged={authorized => {
+            setIsOwnerAuthorized(authorized);
+            if (!authorized) {
+              setIsKptmModalOpen(false);
+            }
+          }}
+        />
+      )}
     </div>
   );
 }
