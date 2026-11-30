@@ -116,6 +116,75 @@ const formatTime = (time: string): string => {
 const formatSlot = (slot: { day: string; time: string; timeEnd: string }): string =>
   `${DAY_LABELS[slot.day] || slot.day}, ${formatTime(slot.time)} - ${formatTime(slot.timeEnd)}`;
 
+type MemoSegment = { bold?: string; text?: string };
+
+const escapeHtml = (value: string): string =>
+  value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+const renderMemoLines = (
+  rows: MemoSegment[][],
+  platform: 'whatsapp' | 'telegram'
+): { text: string; html?: string } => {
+  const text = rows
+    .map(row =>
+      row
+        .map(seg => {
+          if (seg.bold !== undefined) {
+            return platform === 'whatsapp' ? `*${seg.bold}*` : seg.bold;
+          }
+          return seg.text || '';
+        })
+        .join('')
+    )
+    .join('\n');
+
+  if (platform === 'whatsapp') {
+    return { text };
+  }
+
+  const html = rows
+    .map(row =>
+      row
+        .map(seg => {
+          if (seg.bold !== undefined) {
+            return `<b>${escapeHtml(seg.bold)}</b>`;
+          }
+          return escapeHtml(seg.text || '');
+        })
+        .join('')
+    )
+    .join('<br>');
+
+  return { text, html };
+};
+
+const copyMemoToClipboard = async (text: string, html?: string): Promise<void> => {
+  if (
+    html &&
+    typeof ClipboardItem !== 'undefined' &&
+    typeof navigator !== 'undefined' &&
+    navigator.clipboard?.write
+  ) {
+    try {
+      await navigator.clipboard.write([
+        new ClipboardItem({
+          'text/html': new Blob([html], { type: 'text/html' }),
+          'text/plain': new Blob([text], { type: 'text/plain' }),
+        }),
+      ]);
+      return;
+    } catch {
+      // Fallback to plain text if browser blocks rich clipboard write
+    }
+  }
+  await navigator.clipboard.writeText(text);
+};
+
 export default function ReplacementPage() {
   const [teacherNames, setTeacherNames] = useState<string[]>([]);
   const [teacherName, setTeacherName] = useState<string>('');
@@ -127,7 +196,8 @@ export default function ReplacementPage() {
   const [loadingTeacher, setLoadingTeacher] = useState<boolean>(false);
   const [autoPlanningLoading, setAutoPlanningLoading] = useState<boolean>(false);
   const [message, setMessage] = useState<string>('');
-  const [copiedSuccess, setCopiedSuccess] = useState<boolean>(false);
+  const [copiedPlatform, setCopiedPlatform] = useState<'whatsapp' | 'telegram' | null>(null);
+  const [includeOriginalSlotInMemo, setIncludeOriginalSlotInMemo] = useState<boolean>(true);
 
   // Mode: 'single' (Standard 1 Class) or 'multi' (Advance Multi-Class Planner)
   const [plannerMode, setPlannerMode] = useState<'single' | 'multi'>('single');
@@ -644,28 +714,35 @@ export default function ReplacementPage() {
     }, 100);
   };
 
-  // Copy slot summary details for WhatsApp / Memo (Single Mode)
-  const handleCopyMemo = () => {
+  // Copy slot summary details for WhatsApp / Telegram Memo (Single Mode)
+  const handleCopyMemo = async (platform: 'whatsapp' | 'telegram' = 'whatsapp') => {
     if (!selectedSourceSlot || !teacher || !activeSlotOption) return;
     const roomToUse = selectedRoomName || (getFilteredRooms(activeSlotOption.rooms)[0]?.name ?? 'Bilik Kosong');
-    const text = [
-      `[CADANGAN KELAS GANTI]`,
-      `• Pensyarah: ${teacher.name}`,
-      `• Kelas: ${className}`,
-      `• Subjek: ${selectedSourceSlot.subject}`,
-      `• Slot Asal: ${formatSlot(selectedSourceSlot)} (${selectedSourceSlot.classroom || 'Bilik Asal'})`,
-      `• Slot Ganti: ${DAY_LABELS[activeSlotOption.day] || activeSlotOption.day}, ${formatTime(activeSlotOption.time)} – ${formatTime(activeSlotOption.timeEnd)} (${activeSlotOption.periodLabel || ''})`,
-      `• Bilik: ${roomToUse}`,
-    ].join('\n');
+    const rows: MemoSegment[][] = [
+      [{ text: '📢 ' }, { bold: 'CADANGAN KELAS GANTI' }],
+      [{ text: '• ' }, { bold: 'Pensyarah:' }, { text: ` ${teacher.name}` }],
+      [{ text: '• ' }, { bold: 'Kelas:' }, { text: ` ${className}` }],
+      [{ text: '• ' }, { bold: 'Subjek:' }, { text: ` ${selectedSourceSlot.subject}` }],
+      ...(includeOriginalSlotInMemo
+        ? [[{ text: '• ' }, { bold: 'Slot Asal:' }, { text: ` ${formatSlot(selectedSourceSlot)} (${selectedSourceSlot.classroom || 'Bilik Asal'})` }]]
+        : []),
+      [
+        { text: '• ' },
+        { bold: 'Slot Ganti:' },
+        { text: ` ${DAY_LABELS[activeSlotOption.day] || activeSlotOption.day}, ${formatTime(activeSlotOption.time)} – ${formatTime(activeSlotOption.timeEnd)}` },
+      ],
+      [{ text: '• ' }, { bold: 'Lokasi Ganti:' }, { text: ` ${roomToUse}` }],
+    ];
 
-    navigator.clipboard.writeText(text);
-    setCopiedSuccess(true);
+    const payload = renderMemoLines(rows, platform);
+    await copyMemoToClipboard(payload.text, payload.html);
+    setCopiedPlatform(platform);
     if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('kptm-usage-success', { detail: { type: 'single_memo_copied' } }));
+      window.dispatchEvent(new CustomEvent('kptm-usage-success', { detail: { type: 'single_memo_copied', platform } }));
     }
     setTimeout(() => {
-      setCopiedSuccess(false);
-    }, 2000);
+      setCopiedPlatform(prev => (prev === platform ? null : prev));
+    }, 2200);
   };
 
   // ==================== MULTI-CLASS PLANNER HANDLERS ====================
@@ -1080,44 +1157,63 @@ export default function ReplacementPage() {
     document.body.removeChild(link);
   };
 
-  const handleCopyMultiMemo = () => {
+  const handleCopyMultiMemo = async (platform: 'whatsapp' | 'telegram' = 'whatsapp') => {
     if (!teacher || selectedMultiKeys.length === 0) return;
-    const lines = [
-      `📢 *[JADUAL KELAS GANTI BERGANDA - KPTM IPOH]*`,
-      `*Pensyarah:* ${teacher.name}`,
-      `*Tarikh Penjadualan:* ${new Date().toLocaleDateString('ms-MY', {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-      })}`,
-      `*Jumlah Kelas Ganti:* ${selectedMultiKeys.length} Sesi`,
-      ``,
-      ...selectedMultiKeys.map((key, idx) => {
-        const plan = multiPlans[key];
-        if (!plan) return '';
-        const slot = plan.sourceSlot;
-        return [
-          `📌 *${idx + 1}. ${slot.class} — ${slot.subject}*`,
-          `• *Slot Asal:* ${DAY_LABELS[slot.day] || slot.day}, ${formatTime(slot.time)} – ${formatTime(
-            slot.timeEnd
-          )} (${slot.classroom || 'Bilik Asal'})`,
-          `• *Slot Ganti:* ${DAY_LABELS[plan.targetDay] || plan.targetDay}, ${formatTime(
-            plan.targetTimeStart
-          )} – ${formatTime(plan.targetTimeEnd)} (Waktu ${plan.targetPeriod})`,
-          `• *Bilik Ganti:* ${plan.targetRoom}`,
-          ``,
-        ].join('\n');
-      }),
-      `Sila ambil perhatian kepada semua pelajar berkenaan. Terima kasih!`,
-      `— *Kolej Poly-Tech MARA Ipoh*`,
+    const scheduledDate = new Date().toLocaleDateString('ms-MY', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    });
+
+    const rows: MemoSegment[][] = [
+      [{ text: '📢 ' }, { bold: 'JADUAL KELAS GANTI' }],
+      [{ bold: 'Pensyarah:' }, { text: ` ${teacher.name}` }],
+      [{ bold: 'Tarikh Penjadualan:' }, { text: ` ${scheduledDate}` }],
+      [{ bold: 'Jumlah Kelas Ganti:' }, { text: ` ${selectedMultiKeys.length} Sesi` }],
+      [],
     ];
 
-    navigator.clipboard.writeText(lines.filter(Boolean).join('\n'));
-    setCopiedSuccess(true);
+    selectedMultiKeys.forEach((key, idx) => {
+      const plan = multiPlans[key];
+      if (!plan) return;
+      const slot = plan.sourceSlot;
+      rows.push([{ text: '📌 ' }, { bold: `${idx + 1}. ${slot.class} — ${slot.subject}` }]);
+      if (includeOriginalSlotInMemo) {
+        rows.push([
+          { text: '• ' },
+          { bold: 'Slot Asal:' },
+          {
+            text: ` ${DAY_LABELS[slot.day] || slot.day}, ${formatTime(slot.time)} – ${formatTime(
+              slot.timeEnd
+            )} (${slot.classroom || 'Bilik Asal'})`,
+          },
+        ]);
+      }
+      rows.push([
+        { text: '• ' },
+        { bold: 'Slot Ganti:' },
+        {
+          text: ` ${DAY_LABELS[plan.targetDay] || plan.targetDay}, ${formatTime(
+            plan.targetTimeStart
+          )} – ${formatTime(plan.targetTimeEnd)}`,
+        },
+      ]);
+      rows.push([{ text: '• ' }, { bold: 'Lokasi Ganti:' }, { text: ` ${plan.targetRoom}` }]);
+      rows.push([]);
+    });
+
+    rows.push([{ text: 'Sila ambil perhatian kepada semua pelajar berkenaan. Terima kasih!' }]);
+    rows.push([{ text: '— ' }, { bold: 'Kolej Poly-Tech MARA Ipoh' }]);
+
+    const payload = renderMemoLines(rows, platform);
+    await copyMemoToClipboard(payload.text, payload.html);
+    setCopiedPlatform(platform);
     if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('kptm-usage-success', { detail: { type: 'multi_memo_copied' } }));
+      window.dispatchEvent(new CustomEvent('kptm-usage-success', { detail: { type: 'multi_memo_copied', platform } }));
     }
-    setTimeout(() => setCopiedSuccess(false), 2500);
+    setTimeout(() => {
+      setCopiedPlatform(prev => (prev === platform ? null : prev));
+    }, 2500);
   };
 
   const canSubmit = Boolean(teacher && className && selectedSourceSlot && !loading);
@@ -1810,15 +1906,26 @@ export default function ReplacementPage() {
                           </button>
                         )}
                         <button
-                          onClick={handleCopyMemo}
-                          className="h-10 px-5 bg-[#29a71a] hover:bg-[#239217] text-white rounded-xl text-xs font-bold shadow-xs hover:shadow-sm hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center gap-2 cursor-pointer"
+                          type="button"
+                          onClick={() => handleCopyMemo('whatsapp')}
+                          className="h-10 px-4 bg-[#29a71a] hover:bg-[#239217] text-white rounded-xl text-xs font-bold shadow-xs hover:shadow-sm hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center gap-2 cursor-pointer"
                         >
                           <img
                             src="/icons/whatsapp.png"
                             alt="WhatsApp"
                             className="w-4 h-4 object-contain shrink-0"
                           />
-                          <span>{copiedSuccess ? '✓ Berjaya Disalin!' : 'Salin Mesej WhatsApp / Memo'}</span>
+                          <span>{copiedPlatform === 'whatsapp' ? '✓ WhatsApp Disalin!' : 'Salin Memo WhatsApp'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleCopyMemo('telegram')}
+                          className="h-10 px-4 bg-[#229ED9] hover:bg-[#1c8cc2] text-white rounded-xl text-xs font-bold shadow-xs hover:shadow-sm hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center gap-2 cursor-pointer"
+                        >
+                          <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                            <path d="M9.78 18.65l.28-4.23 7.68-6.92c.34-.31-.07-.46-.52-.19L7.74 13.3 3.64 12c-.88-.25-.89-.86.2-1.3l15.97-6.16c.73-.33 1.43.18 1.15 1.3l-2.72 12.81c-.19.91-.74 1.13-1.5.71L12.6 16.3l-1.99 1.93c-.23.23-.42.42-.83.42z" />
+                          </svg>
+                          <span>{copiedPlatform === 'telegram' ? '✓ Telegram Disalin!' : 'Salin Memo Telegram'}</span>
                         </button>
                       </div>
                     </div>
@@ -1873,13 +1980,26 @@ export default function ReplacementPage() {
 
                     {/* Preview of Memo */}
                     <div className="p-4 sm:p-5 bg-white rounded-2xl shadow-2xs text-xs text-slate-700 space-y-1.5">
-                      <div className="font-extrabold text-slate-950">[CADANGAN KELAS GANTI]</div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-slate-100">
+                        <div className="font-extrabold text-slate-950">CADANGAN KELAS GANTI</div>
+                        <label className="inline-flex items-center gap-2 text-[11px] font-semibold text-slate-600 cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={includeOriginalSlotInMemo}
+                            onChange={e => setIncludeOriginalSlotInMemo(e.target.checked)}
+                            className="w-3.5 h-3.5 rounded border-slate-300 text-slate-900 focus:ring-0 cursor-pointer"
+                          />
+                          <span>Sertakan Slot Asal</span>
+                        </label>
+                      </div>
                       <div>• Pensyarah: {teacher?.name}</div>
                       <div>• Kelas: {className}</div>
                       <div>• Subjek: {selectedSourceSlot?.subject}</div>
-                      <div>• Slot Asal: {selectedSourceSlot ? formatSlot(selectedSourceSlot) : ''}</div>
-                      <div>• Slot Ganti: {DAY_LABELS[activeSlotOption.day] || activeSlotOption.day}, {formatTime(activeSlotOption.time)} – {formatTime(activeSlotOption.timeEnd)} ({activeSlotOption.periodLabel})</div>
-                      <div>• Bilik: <span className="font-bold text-slate-950">{selectedRoomName || 'Bilik Kosong'}</span></div>
+                      {includeOriginalSlotInMemo && (
+                        <div>• Slot Asal: {selectedSourceSlot ? formatSlot(selectedSourceSlot) : ''}</div>
+                      )}
+                      <div>• Slot Ganti: {DAY_LABELS[activeSlotOption.day] || activeSlotOption.day}, {formatTime(activeSlotOption.time)} – {formatTime(activeSlotOption.timeEnd)}</div>
+                      <div>• Lokasi Ganti: <span className="font-bold text-slate-950">{selectedRoomName || 'Bilik Kosong'}</span></div>
                     </div>
                   </div>
                 )}
@@ -2914,17 +3034,47 @@ export default function ReplacementPage() {
                     </svg>
                     <span>Muat Turun CSV</span>
                   </button>
+                </div>
+              </div>
 
+              {/* Memo Copy Controls Bar (WhatsApp & Telegram + Include Slot Asal Toggle) */}
+              <div className="bg-slate-50/80 border border-slate-200/70 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <label className="inline-flex items-center gap-2.5 text-xs font-semibold text-slate-700 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={includeOriginalSlotInMemo}
+                    onChange={e => setIncludeOriginalSlotInMemo(e.target.checked)}
+                    className="w-4 h-4 rounded border-slate-300 text-slate-900 focus:ring-0 cursor-pointer"
+                  />
+                  <span>Sertakan Slot Asal dalam memo</span>
+                  <span className="text-[11px] font-normal text-slate-400 hidden md:inline">
+                    ({includeOriginalSlotInMemo ? 'Dipaparkan' : 'Disembunyikan'})
+                  </span>
+                </label>
+
+                <div className="flex flex-wrap items-center gap-2">
                   <button
-                    onClick={handleCopyMultiMemo}
-                    className="h-10 px-4 bg-[#29a71a] hover:bg-[#239217] text-white rounded-xl text-xs font-bold shadow-xs hover:shadow-sm hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center gap-2 cursor-pointer"
+                    type="button"
+                    onClick={() => handleCopyMultiMemo('whatsapp')}
+                    className="h-9 px-4 bg-[#29a71a] hover:bg-[#239217] text-white rounded-xl text-xs font-bold shadow-xs hover:shadow-sm hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center gap-2 cursor-pointer"
                   >
                     <img
                       src="/icons/whatsapp.png"
                       alt="WhatsApp"
                       className="w-4 h-4 object-contain shrink-0"
                     />
-                    <span>{copiedSuccess ? '✓ Memo Disalin!' : 'Salin Memo WhatsApp'}</span>
+                    <span>{copiedPlatform === 'whatsapp' ? '✓ WhatsApp Disalin!' : 'Salin Memo WhatsApp'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleCopyMultiMemo('telegram')}
+                    className="h-9 px-4 bg-[#229ED9] hover:bg-[#1c8cc2] text-white rounded-xl text-xs font-bold shadow-xs hover:shadow-sm hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center gap-2 cursor-pointer"
+                  >
+                    <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <path d="M9.78 18.65l.28-4.23 7.68-6.92c.34-.31-.07-.46-.52-.19L7.74 13.3 3.64 12c-.88-.25-.89-.86.2-1.3l15.97-6.16c.73-.33 1.43.18 1.15 1.3l-2.72 12.81c-.19.91-.74 1.13-1.5.71L12.6 16.3l-1.99 1.93c-.23.23-.42.42-.83.42z" />
+                    </svg>
+                    <span>{copiedPlatform === 'telegram' ? '✓ Telegram Disalin!' : 'Salin Memo Telegram'}</span>
                   </button>
                 </div>
               </div>
