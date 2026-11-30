@@ -138,6 +138,7 @@ export default function ReplacementPage() {
   const [classSchedules, setClassSchedules] = useState<Record<string, TimetableSlot[]>>({});
   const [multiVariantIndex, setMultiVariantIndex] = useState<number>(0);
   const [multiTotalVariants, setMultiTotalVariants] = useState<number>(1);
+  const [showOriginalSchedule, setShowOriginalSchedule] = useState<boolean>(true);
   const multiRequestIdRef = useRef<number>(0);
 
   // View & Filter States (Single Mode)
@@ -2290,16 +2291,80 @@ export default function ReplacementPage() {
                     Langkah 4: Pratonton Visual Matriks Jadual Ganti
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Paparan gabungan jadual asal pensyarah dan semua kelas ganti yang dirancang pada grid mingguan.
+                    {showOriginalSchedule
+                      ? 'Paparan gabungan jadual asal pensyarah dan semua kelas ganti yang dirancang pada grid mingguan.'
+                      : 'Paparan fokus kelas ganti yang dirancang sahaja (jadual asal disembunyikan buat sementara).'}
                   </p>
                 </div>
 
                 {/* Compact Legend */}
                 <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 border border-slate-200/80">
-                    <span className="w-2 h-2 rounded-full bg-slate-400" />
-                    <span>Jadual Asal</span>
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowOriginalSchedule(prev => !prev)}
+                    aria-pressed={showOriginalSchedule}
+                    aria-label={
+                      showOriginalSchedule
+                        ? 'Sembunyikan jadual asal pada matriks'
+                        : 'Paparkan semula jadual asal pada matriks'
+                    }
+                    title={
+                      showOriginalSchedule
+                        ? 'Klik untuk sembunyikan jadual asal'
+                        : 'Klik untuk paparkan semula jadual asal'
+                    }
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border transition-colors cursor-pointer select-none ${
+                      showOriginalSchedule
+                        ? 'bg-slate-100 hover:bg-slate-200/80 text-slate-700 border-slate-200/80'
+                        : 'bg-white hover:bg-slate-50 text-slate-400 border-dashed border-slate-300'
+                    }`}
+                  >
+                    <span
+                      className={`w-2 h-2 rounded-full shrink-0 transition-colors ${
+                        showOriginalSchedule ? 'bg-slate-400' : 'bg-slate-300'
+                      }`}
+                    />
+                    <span className={showOriginalSchedule ? '' : 'line-through decoration-slate-300'}>
+                      Jadual Asal
+                    </span>
+                    {showOriginalSchedule ? (
+                      <svg
+                        className="w-3.5 h-3.5 text-slate-500 shrink-0"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                        />
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                        />
+                      </svg>
+                    ) : (
+                      <svg
+                        className="w-3.5 h-3.5 text-slate-400 shrink-0"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                        aria-hidden="true"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"
+                        />
+                      </svg>
+                    )}
+                  </button>
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-50 text-sky-800 border border-sky-200/80">
                     <span className="w-2 h-2 rounded-full bg-[#3f8ceb]" />
                     <span>Kelas Ganti Baharu</span>
@@ -2356,19 +2421,24 @@ export default function ReplacementPage() {
                           };
                         });
 
-                      const existingOnDay = (teacher?.slots || [])
-                        .filter(s => s.day.toLowerCase() === day.toLowerCase())
-                        .map(slot => {
-                          const sMin = timeToMinutes(slot.time);
-                          const eMin = timeToMinutes(slot.timeEnd || slot.time);
-                          const startP = Math.max(1, Math.min(10, Math.floor(sMin / 60) - 7));
-                          const dur = Math.max(1, Math.min(11 - startP, Math.round((eMin - sMin) / 60) || 1));
-                          return {
-                            slot,
-                            startP,
-                            endP: startP + dur - 1,
-                          };
-                        });
+                      const existingOnDay = showOriginalSchedule
+                        ? (teacher?.slots || [])
+                            .filter(s => s.day.toLowerCase() === day.toLowerCase())
+                            .map(slot => {
+                              const sMin = timeToMinutes(slot.time);
+                              const eMin = timeToMinutes(slot.timeEnd || slot.time);
+                              const startP = Math.max(1, Math.min(10, Math.floor(sMin / 60) - 7));
+                              const dur = Math.max(
+                                1,
+                                Math.min(11 - startP, Math.round((eMin - sMin) / 60) || 1)
+                              );
+                              return {
+                                slot,
+                                startP,
+                                endP: startP + dur - 1,
+                              };
+                            })
+                        : [];
 
                       const getAtPeriod = (periodNum: number) => ({
                         planned: plannedOnDay.filter(x => x.startP <= periodNum && periodNum <= x.endP),
