@@ -30,8 +30,8 @@ jobs:
         run: |
           python - << 'EOF'
           import json
+          import os
           import subprocess
-          import sys
 
           def normalize(raw):
               data = json.loads(raw)
@@ -50,9 +50,9 @@ jobs:
               changed = True
 
           print(f"changed={str(changed).lower()}")
-          with open(sys.argv[1], "a", encoding="utf-8") as out:
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
               out.write(f"changed={str(changed).lower()}\n")
-          EOF "$GITHUB_OUTPUT"
+          EOF
 
       - name: Commit and push updated timetable
         if: steps.diff_check.outputs.changed == 'true'
