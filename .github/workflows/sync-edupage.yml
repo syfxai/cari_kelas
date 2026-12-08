@@ -22,10 +22,17 @@ jobs:
           python-version: '3.12'
 
       - name: Fetch latest EduPage timetable
+        id: fetch_edupage
+        continue-on-error: true
         run: python backend/update_timetable.py
+
+      - name: Warn if EduPage unreachable
+        if: steps.fetch_edupage.outcome != 'success'
+        run: echo "::warning::EduPage server timed out or unreachable from GitHub runner; keeping existing timetable."
 
       - name: Check for real timetable changes (ignoring scrapedAt)
         id: diff_check
+        if: steps.fetch_edupage.outcome == 'success'
         shell: bash
         run: |
           python - << 'EOF'
@@ -55,7 +62,7 @@ jobs:
           EOF
 
       - name: Commit and push updated timetable
-        if: steps.diff_check.outputs.changed == 'true'
+        if: steps.fetch_edupage.outcome == 'success' && steps.diff_check.outputs.changed == 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

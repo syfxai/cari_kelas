@@ -8,6 +8,7 @@ EDUPAGE_HEADERS = {
     'Content-Type': 'application/json; charset=UTF-8',
     'Accept': 'application/json, text/javascript, */*; q=0.01',
     'Accept-Language': 'en-US,en;q=0.9',
+    'Connection': 'close',
     'Origin': 'https://kptmipoh.edupage.org',
     'Referer': 'https://kptmipoh.edupage.org/timetable/',
     'X-Requested-With': 'XMLHttpRequest',
@@ -231,20 +232,35 @@ def resolve_active_timetable(tt_data: dict, fallback_num: str = '36') -> tuple[s
 
 def update_all() -> None:
     year = datetime.now().year
-    print(f'1. Fetching TTViewer data for year {year}...')
-    tt_data = post_json(
-        'https://kptmipoh.edupage.org/timetable/server/ttviewer.js?__func=getTTViewerData',
-        {'__args': [None, year], '__gsh': '00000000'},
-        retries=2,
-        timeout=30,
-    )
+    backend_dir = Path(__file__).parent
+    root_dir = backend_dir.parent
+    src_json = root_dir / 'src' / 'data' / 'timetable.json'
 
-    default_num, tt_text = resolve_active_timetable(tt_data, '36')
+    fallback_num = '36'
+    if src_json.exists():
+        try:
+            existing = json.loads(src_json.read_text(encoding='utf-8'))
+            if existing.get('ttNum'):
+                fallback_num = str(existing['ttNum']).strip()
+        except Exception:
+            pass
+
+    print(f'1. Fetching TTViewer data for year {year}...')
+    try:
+        tt_data = post_json(
+            'https://kptmipoh.edupage.org/timetable/server/ttviewer.js?__func=getTTViewerData',
+            {'__args': [None, year], '__gsh': '00000000'},
+            retries=1,
+            timeout=20,
+        )
+        default_num, tt_text = resolve_active_timetable(tt_data, fallback_num)
+    except Exception as viewer_err:
+        print(f'Warning fetching TTViewer ({viewer_err}); falling back to tt #{fallback_num}...')
+        default_num, tt_text = fallback_num, ''
+
     print(f'Active timetable number: {default_num} ({tt_text or "no label"})')
 
     print(f'2. Fetching regulartt data for tt #{default_num}...')
-    backend_dir = Path(__file__).parent
-    root_dir = backend_dir.parent
     raw_file = backend_dir / 'data' / 'raw_edupage.json'
     raw_file.parent.mkdir(parents=True, exist_ok=True)
 
@@ -252,8 +268,8 @@ def update_all() -> None:
         raw_data = post_json(
             'https://kptmipoh.edupage.org/timetable/server/regulartt.js?__func=regularttGetData',
             {'__args': [None, str(default_num)], '__gsh': '00000000'},
-            retries=2,
-            timeout=60,
+            retries=1,
+            timeout=30,
         )
         print(f'3. Saving raw data to {raw_file}...')
         with open(raw_file, 'w', encoding='utf-8') as f:
