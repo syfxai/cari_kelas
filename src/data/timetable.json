@@ -22,7 +22,7 @@
           "subject": "PFN2143-FFM",
           "teacher": "Afizah",
           "class": "DDM0401 - Nov (SEC 9)",
-          "classroom": "BILIK KULIAH 4-25"
+          "classroom": "BILIK KULIAH 4-22"
         },
         {
           "day": "Tuesday",
@@ -42,7 +42,7 @@
           "subject": "PFN2143-FFM",
           "teacher": "Afizah",
           "class": "DDB0403 - Nov (SEC 3)",
-          "classroom": "BILIK KULIAH 4-25"
+          "classroom": "BILIK KULIAH 4-21"
         },
         {
           "day": "Wednesday",
@@ -771,33 +771,13 @@
           "classroom": "BILIK KULIAH 2-06"
         },
         {
-          "day": "Thursday",
-          "period": "7",
-          "time": "14:00",
-          "timeEnd": "15:00",
-          "subject": "HOC2013-O.COMM",
-          "teacher": "Alya Zulaiqha",
-          "class": "DDB0101 - Oct (SEC 1)",
-          "classroom": "ONLINE 31"
-        },
-        {
           "day": "Friday",
           "period": "1",
           "time": "08:00",
           "timeEnd": "09:00",
           "subject": "HOC2013-O.COMM",
           "teacher": "Alya Zulaiqha",
-          "class": "DDM0101 - Oct (SEC 9)",
-          "classroom": "ONLINE 31"
-        },
-        {
-          "day": "Friday",
-          "period": "2",
-          "time": "09:00",
-          "timeEnd": "10:00",
-          "subject": "HOC2013-O.COMM",
-          "teacher": "Alya Zulaiqha",
-          "class": "DDB0102 - Oct (SEC 2)",
+          "class": "DDM0101 - Oct (SEC 9), DDB0101 - Oct (SEC 1), DDB0102 - Oct (SEC 2)",
           "classroom": "ONLINE 31"
         }
       ]
@@ -3606,7 +3586,7 @@
           "subject": "MPU2272-PCS",
           "teacher": "Intan Nurzakiah",
           "class": "DDB0202 - Oct (SEC 6)",
-          "classroom": "BILIK KULIAH 4-22"
+          "classroom": "BILIK KULIAH 4-25"
         },
         {
           "day": "Monday",
@@ -3749,9 +3729,9 @@
           "period": "1-2",
           "time": "08:00",
           "timeEnd": "10:00",
-          "subject": "MPU2352/MPU2442 KIAR",
+          "subject": "MPU2352/MPU2353/MPU2442",
           "teacher": "Khairul Azhar",
-          "class": "DDM0401 - Nov (SEC 9)",
+          "class": "DDM0401 - Nov (SEC 9), DTE0502 - Nov (SEC 22)",
           "classroom": "BILIK TUTORIAL 2-01"
         },
         {
@@ -3793,6 +3773,16 @@
           "teacher": "Khairul Azhar",
           "class": "DTE0205 - Oct (SEC 23)",
           "classroom": "BILIK KULIAH 1-02"
+        },
+        {
+          "day": "Thursday",
+          "period": "8",
+          "time": "15:00",
+          "timeEnd": "16:00",
+          "subject": "MPU2353-KIAR",
+          "teacher": "Khairul Azhar",
+          "class": "DTE0502 - Nov (SEC 22)",
+          "classroom": "ONLINE 32"
         }
       ]
     },
@@ -5581,16 +5571,6 @@
           "classroom": "BILIK KULIAH 4-18"
         },
         {
-          "day": "Monday",
-          "period": "5",
-          "time": "12:00",
-          "timeEnd": "13:00",
-          "subject": "POB2113 - OB",
-          "teacher": "Nik M.Hakimie",
-          "class": "DDB0503 - Nov (SEC 6)",
-          "classroom": "ONLINE 25"
-        },
-        {
           "day": "Tuesday",
           "period": "1-2",
           "time": "08:00",
@@ -5608,7 +5588,7 @@
           "subject": "POB2113 - OB",
           "teacher": "Nik M.Hakimie",
           "class": "DDB0503 - Nov (SEC 6)",
-          "classroom": "BILIK KULIAH 4-25"
+          "classroom": "MAKMAL KOMPUTER 2-06"
         },
         {
           "day": "Wednesday",
@@ -5648,7 +5628,7 @@
           "subject": "POB2113 - OB",
           "teacher": "Nik M.Hakimie",
           "class": "DDB0502 - Nov (SEC 5)",
-          "classroom": "BILIK KULIAH 4-25"
+          "classroom": "BILIK KULIAH 2-04"
         },
         {
           "day": "Thursday",
@@ -5688,6 +5668,16 @@
           "subject": "POB2113 - OB",
           "teacher": "Nik M.Hakimie",
           "class": "DDB0501 - Nov (SEC 4)",
+          "classroom": "ONLINE 25"
+        },
+        {
+          "day": "Friday",
+          "period": "3",
+          "time": "10:00",
+          "timeEnd": "11:00",
+          "subject": "POB2113 - OB",
+          "teacher": "Nik M.Hakimie",
+          "class": "DDB0503 - Nov (SEC 6)",
           "classroom": "ONLINE 25"
         },
         {
@@ -5956,7 +5946,7 @@
           "subject": "TBM1063 - BMATH",
           "teacher": "Nor Azreeyana",
           "class": "DDB0203 - Oct (SEC 7)",
-          "classroom": "BILIK KULIAH 2-08"
+          "classroom": "BILIK KULIAH 3-11"
         },
         {
           "day": "Thursday",
@@ -5966,7 +5956,7 @@
           "subject": "TBM1063 - BMATH",
           "teacher": "Nor Azreeyana",
           "class": "DDB0204 - Oct (SEC 8)",
-          "classroom": "BILIK KULIAH 2-08"
+          "classroom": "BILIK KULIAH 3-11"
         }
       ]
     },
@@ -6791,6 +6781,16 @@
           "classroom": "BILIK KULIAH 4-25"
         },
         {
+          "day": "Monday",
+          "period": "5",
+          "time": "12:00",
+          "timeEnd": "13:00",
+          "subject": "HSL1093-IL",
+          "teacher": "Nur Fatihah",
+          "class": "DTE0403 - Nov (SEC 17)",
+          "classroom": "ONLINE 112"
+        },
+        {
           "day": "Tuesday",
           "period": "3-4",
           "time": "10:00",
@@ -6838,16 +6838,6 @@
           "subject": "HSL1093-IL",
           "teacher": "Nur Fatihah",
           "class": "DTE0406 - Nov (SEC 20)",
-          "classroom": "ONLINE 112"
-        },
-        {
-          "day": "Wednesday",
-          "period": "6",
-          "time": "13:00",
-          "timeEnd": "14:00",
-          "subject": "HSL1093-IL",
-          "teacher": "Nur Fatihah",
-          "class": "DTE0403 - Nov (SEC 17)",
           "classroom": "ONLINE 112"
         },
         {
@@ -7005,16 +6995,6 @@
           "teacher": "Nur Fazirin",
           "class": "DTE0401 - Nov (SEC 15)",
           "classroom": "ONLINE 93"
-        },
-        {
-          "day": "Thursday",
-          "period": "9-10",
-          "time": "16:00",
-          "timeEnd": "18:00",
-          "subject": "MPU2412 - KM1",
-          "teacher": "Nur Fazirin",
-          "class": "DTE0509 - Nov",
-          "classroom": "BILIK KULIAH 4-20"
         }
       ]
     },
@@ -7892,7 +7872,7 @@
           "subject": "EPC1013-LSD-1",
           "teacher": "Nurfuady Ahmad",
           "class": "DTE0212 - Oct (SEC 30)",
-          "classroom": "BILIK KULIAH 3-11"
+          "classroom": "BILIK KULIAH 2-08"
         },
         {
           "day": "Thursday",
@@ -7902,7 +7882,7 @@
           "subject": "EPC1013-LSD-1",
           "teacher": "Nurfuady Ahmad",
           "class": "DTE0211 - Oct (SEC 29)",
-          "classroom": "BILIK KULIAH 3-11"
+          "classroom": "BILIK KULIAH 2-08"
         },
         {
           "day": "Thursday",
@@ -7938,7 +7918,7 @@
           "subject": "PMK3293-CSM",
           "teacher": "Nurshafina",
           "class": "DDM0502  - Nov (SEC 12)",
-          "classroom": "BILIK KULIAH 4-21"
+          "classroom": "BILIK KULIAH 4-25"
         },
         {
           "day": "Tuesday",
@@ -11451,16 +11431,6 @@
         },
         {
           "day": "Thursday",
-          "period": "7",
-          "time": "14:00",
-          "timeEnd": "15:00",
-          "subject": "HOC2013-O.COMM",
-          "teacher": "Alya Zulaiqha",
-          "class": "DDB0101 - Oct (SEC 1)",
-          "classroom": "ONLINE 31"
-        },
-        {
-          "day": "Thursday",
           "period": "8",
           "time": "15:00",
           "timeEnd": "16:00",
@@ -11468,6 +11438,16 @@
           "teacher": "Nik M.Hakimie",
           "class": "DDB0101 - Oct (SEC 1)",
           "classroom": "ONLINE 25"
+        },
+        {
+          "day": "Friday",
+          "period": "1",
+          "time": "08:00",
+          "timeEnd": "09:00",
+          "subject": "HOC2013-O.COMM",
+          "teacher": "Alya Zulaiqha",
+          "class": "DDM0101 - Oct (SEC 9), DDB0101 - Oct (SEC 1), DDB0102 - Oct (SEC 2)",
+          "classroom": "ONLINE 31"
         }
       ]
     },
@@ -11578,12 +11558,12 @@
         },
         {
           "day": "Friday",
-          "period": "2",
-          "time": "09:00",
-          "timeEnd": "10:00",
+          "period": "1",
+          "time": "08:00",
+          "timeEnd": "09:00",
           "subject": "HOC2013-O.COMM",
           "teacher": "Alya Zulaiqha",
-          "class": "DDB0102 - Oct (SEC 2)",
+          "class": "DDM0101 - Oct (SEC 9), DDB0101 - Oct (SEC 1), DDB0102 - Oct (SEC 2)",
           "classroom": "ONLINE 31"
         },
         {
@@ -11748,7 +11728,7 @@
           "subject": "MPU2272-PCS",
           "teacher": "Intan Nurzakiah",
           "class": "DDB0202 - Oct (SEC 6)",
-          "classroom": "BILIK KULIAH 4-22"
+          "classroom": "BILIK KULIAH 4-25"
         },
         {
           "day": "Monday",
@@ -11965,7 +11945,7 @@
           "subject": "TBM1063 - BMATH",
           "teacher": "Nor Azreeyana",
           "class": "DDB0203 - Oct (SEC 7)",
-          "classroom": "BILIK KULIAH 2-08"
+          "classroom": "BILIK KULIAH 3-11"
         },
         {
           "day": "Thursday",
@@ -12102,7 +12082,7 @@
           "subject": "TBM1063 - BMATH",
           "teacher": "Nor Azreeyana",
           "class": "DDB0204 - Oct (SEC 8)",
-          "classroom": "BILIK KULIAH 2-08"
+          "classroom": "BILIK KULIAH 3-11"
         },
         {
           "day": "Thursday",
@@ -12433,7 +12413,7 @@
           "subject": "PFN2143-FFM",
           "teacher": "Afizah",
           "class": "DDB0403 - Nov (SEC 3)",
-          "classroom": "BILIK KULIAH 4-25"
+          "classroom": "BILIK KULIAH 4-21"
         },
         {
           "day": "Tuesday",
@@ -12747,7 +12727,7 @@
           "subject": "POB2113 - OB",
           "teacher": "Nik M.Hakimie",
           "class": "DDB0502 - Nov (SEC 5)",
-          "classroom": "BILIK KULIAH 4-25"
+          "classroom": "BILIK KULIAH 2-04"
         },
         {
           "day": "Thursday",
@@ -12807,16 +12787,6 @@
           "classroom": "BILIK KULIAH 2-04"
         },
         {
-          "day": "Monday",
-          "period": "5",
-          "time": "12:00",
-          "timeEnd": "13:00",
-          "subject": "POB2113 - OB",
-          "teacher": "Nik M.Hakimie",
-          "class": "DDB0503 - Nov (SEC 6)",
-          "classroom": "ONLINE 25"
-        },
-        {
           "day": "Tuesday",
           "period": "2",
           "time": "09:00",
@@ -12844,7 +12814,7 @@
           "subject": "POB2113 - OB",
           "teacher": "Nik M.Hakimie",
           "class": "DDB0503 - Nov (SEC 6)",
-          "classroom": "BILIK KULIAH 4-25"
+          "classroom": "MAKMAL KOMPUTER 2-06"
         },
         {
           "day": "Wednesday",
@@ -12895,6 +12865,16 @@
           "teacher": "Puteri Nur Fatehah",
           "class": "DDB0503 - Nov (SEC 6)",
           "classroom": "BILIK KULIAH 4-23"
+        },
+        {
+          "day": "Friday",
+          "period": "3",
+          "time": "10:00",
+          "timeEnd": "11:00",
+          "subject": "POB2113 - OB",
+          "teacher": "Nik M.Hakimie",
+          "class": "DDB0503 - Nov (SEC 6)",
+          "classroom": "ONLINE 25"
         }
       ]
     },
@@ -13281,7 +13261,7 @@
           "timeEnd": "09:00",
           "subject": "HOC2013-O.COMM",
           "teacher": "Alya Zulaiqha",
-          "class": "DDM0101 - Oct (SEC 9)",
+          "class": "DDM0101 - Oct (SEC 9), DDB0101 - Oct (SEC 1), DDB0102 - Oct (SEC 2)",
           "classroom": "ONLINE 31"
         },
         {
@@ -13710,7 +13690,7 @@
           "subject": "PFN2143-FFM",
           "teacher": "Afizah",
           "class": "DDM0401 - Nov (SEC 9)",
-          "classroom": "BILIK KULIAH 4-25"
+          "classroom": "BILIK KULIAH 4-22"
         },
         {
           "day": "Monday",
@@ -13767,9 +13747,9 @@
           "period": "1-2",
           "time": "08:00",
           "timeEnd": "10:00",
-          "subject": "MPU2352/MPU2442 KIAR",
+          "subject": "MPU2352/MPU2353/MPU2442",
           "teacher": "Khairul Azhar",
-          "class": "DDM0401 - Nov (SEC 9)",
+          "class": "DDM0401 - Nov (SEC 9), DTE0502 - Nov (SEC 22)",
           "classroom": "BILIK TUTORIAL 2-01"
         },
         {
@@ -14101,7 +14081,7 @@
           "subject": "PMK3293-CSM",
           "teacher": "Nurshafina",
           "class": "DDM0502  - Nov (SEC 12)",
-          "classroom": "BILIK KULIAH 4-21"
+          "classroom": "BILIK KULIAH 4-25"
         },
         {
           "day": "Tuesday",
@@ -20496,7 +20476,7 @@
           "subject": "EPC1013-LSD-1",
           "teacher": "Nurfuady Ahmad",
           "class": "DTE0211 - Oct (SEC 29)",
-          "classroom": "BILIK KULIAH 3-11"
+          "classroom": "BILIK KULIAH 2-08"
         },
         {
           "day": "Thursday",
@@ -20613,7 +20593,7 @@
           "subject": "EPC1013-LSD-1",
           "teacher": "Nurfuady Ahmad",
           "class": "DTE0212 - Oct (SEC 30)",
-          "classroom": "BILIK KULIAH 3-11"
+          "classroom": "BILIK KULIAH 2-08"
         },
         {
           "day": "Thursday",
@@ -21245,6 +21225,16 @@
       "short": "DTE0403 - Nov",
       "slots": [
         {
+          "day": "Monday",
+          "period": "5",
+          "time": "12:00",
+          "timeEnd": "13:00",
+          "subject": "HSL1093-IL",
+          "teacher": "Nur Fatihah",
+          "class": "DTE0403 - Nov (SEC 17)",
+          "classroom": "ONLINE 112"
+        },
+        {
           "day": "Tuesday",
           "period": "3",
           "time": "10:00",
@@ -21293,16 +21283,6 @@
           "teacher": "Dr. Nurulhayati",
           "class": "DTE0403 - Nov (SEC 17), DTE0404 - Nov (SEC 18)",
           "classroom": "ONLINE 83"
-        },
-        {
-          "day": "Wednesday",
-          "period": "6",
-          "time": "13:00",
-          "timeEnd": "14:00",
-          "subject": "HSL1093-IL",
-          "teacher": "Nur Fatihah",
-          "class": "DTE0403 - Nov (SEC 17)",
-          "classroom": "ONLINE 112"
         },
         {
           "day": "Wednesday",
@@ -21891,6 +21871,16 @@
         },
         {
           "day": "Wednesday",
+          "period": "1-2",
+          "time": "08:00",
+          "timeEnd": "10:00",
+          "subject": "MPU2352/MPU2353/MPU2442",
+          "teacher": "Khairul Azhar",
+          "class": "DDM0401 - Nov (SEC 9), DTE0502 - Nov (SEC 22)",
+          "classroom": "BILIK TUTORIAL 2-01"
+        },
+        {
+          "day": "Wednesday",
           "period": "3-4",
           "time": "10:00",
           "timeEnd": "12:00",
@@ -21928,6 +21918,16 @@
           "teacher": "",
           "class": "DTE0502 - Nov (SEC 22)",
           "classroom": ""
+        },
+        {
+          "day": "Thursday",
+          "period": "8",
+          "time": "15:00",
+          "timeEnd": "16:00",
+          "subject": "MPU2353-KIAR",
+          "teacher": "Khairul Azhar",
+          "class": "DTE0502 - Nov (SEC 22)",
+          "classroom": "ONLINE 32"
         },
         {
           "day": "Thursday",
@@ -22590,23 +22590,6 @@
           "teacher": "Ain Syafizah",
           "class": "DTE0507 - Nov (SEC 27), DTE0508 - Nov (SEC 28)",
           "classroom": "ONLINE 112"
-        }
-      ]
-    },
-    {
-      "id": "*108",
-      "name": "DTE0509 - Nov",
-      "short": "DTE0509 - Nov",
-      "slots": [
-        {
-          "day": "Thursday",
-          "period": "9-10",
-          "time": "16:00",
-          "timeEnd": "18:00",
-          "subject": "MPU2412 - KM1",
-          "teacher": "Nur Fazirin",
-          "class": "DTE0509 - Nov",
-          "classroom": "BILIK KULIAH 4-20"
         }
       ]
     },
@@ -23609,27 +23592,6 @@
       ]
     },
     {
-      "id": "*120",
-      "name": "Bilik Bincang 4-03",
-      "slots": []
-    },
-    {
-      "id": "*121",
-      "name": "Bilik Bincang 4-04",
-      "slots": [
-        {
-          "day": "Tuesday",
-          "period": "7-8",
-          "time": "14:00",
-          "timeEnd": "16:00",
-          "subject": "CPM1022 - CCT( R)",
-          "teacher": "Mohd Shazli",
-          "class": "DIM0504 - Nov (SEC 54)",
-          "classroom": "Bilik Bincang 4-04"
-        }
-      ]
-    },
-    {
       "id": "*2",
       "name": "BILIK KULIAH 1-01",
       "slots": [
@@ -24353,6 +24315,16 @@
         },
         {
           "day": "Thursday",
+          "period": "3-4",
+          "time": "10:00",
+          "timeEnd": "12:00",
+          "subject": "POB2113 - OB",
+          "teacher": "Nik M.Hakimie",
+          "class": "DDB0502 - Nov (SEC 5)",
+          "classroom": "BILIK KULIAH 2-04"
+        },
+        {
+          "day": "Thursday",
           "period": "5-6",
           "time": "12:00",
           "timeEnd": "14:00",
@@ -25070,9 +25042,9 @@
           "period": "3-4",
           "time": "10:00",
           "timeEnd": "12:00",
-          "subject": "TBM1063 - BMATH",
-          "teacher": "Nor Azreeyana",
-          "class": "DDB0203 - Oct (SEC 7)",
+          "subject": "EPC1013-LSD-1",
+          "teacher": "Nurfuady Ahmad",
+          "class": "DTE0212 - Oct (SEC 30)",
           "classroom": "BILIK KULIAH 2-08"
         },
         {
@@ -25080,9 +25052,9 @@
           "period": "5-6",
           "time": "12:00",
           "timeEnd": "14:00",
-          "subject": "TBM1063 - BMATH",
-          "teacher": "Nor Azreeyana",
-          "class": "DDB0204 - Oct (SEC 8)",
+          "subject": "EPC1013-LSD-1",
+          "teacher": "Nurfuady Ahmad",
+          "class": "DTE0211 - Oct (SEC 29)",
           "classroom": "BILIK KULIAH 2-08"
         },
         {
@@ -25648,9 +25620,9 @@
           "period": "3-4",
           "time": "10:00",
           "timeEnd": "12:00",
-          "subject": "EPC1013-LSD-1",
-          "teacher": "Nurfuady Ahmad",
-          "class": "DTE0212 - Oct (SEC 30)",
+          "subject": "TBM1063 - BMATH",
+          "teacher": "Nor Azreeyana",
+          "class": "DDB0203 - Oct (SEC 7)",
           "classroom": "BILIK KULIAH 3-11"
         },
         {
@@ -25658,9 +25630,9 @@
           "period": "5-6",
           "time": "12:00",
           "timeEnd": "14:00",
-          "subject": "EPC1013-LSD-1",
-          "teacher": "Nurfuady Ahmad",
-          "class": "DTE0211 - Oct (SEC 29)",
+          "subject": "TBM1063 - BMATH",
+          "teacher": "Nor Azreeyana",
+          "class": "DDB0204 - Oct (SEC 8)",
           "classroom": "BILIK KULIAH 3-11"
         },
         {
@@ -26838,16 +26810,6 @@
           "teacher": "Ts. Bisyaarah, Dalila Sha'irah",
           "class": "DDM0502  - Nov (SEC 12)",
           "classroom": "BILIK KULIAH 4-20"
-        },
-        {
-          "day": "Thursday",
-          "period": "9-10",
-          "time": "16:00",
-          "timeEnd": "18:00",
-          "subject": "MPU2412 - KM1",
-          "teacher": "Nur Fazirin",
-          "class": "DTE0509 - Nov",
-          "classroom": "BILIK KULIAH 4-20"
         }
       ]
     },
@@ -26920,9 +26882,9 @@
           "period": "5-6",
           "time": "12:00",
           "timeEnd": "14:00",
-          "subject": "PMK3293-CSM",
-          "teacher": "Nurshafina",
-          "class": "DDM0502  - Nov (SEC 12)",
+          "subject": "PFN2143-FFM",
+          "teacher": "Afizah",
+          "class": "DDB0403 - Nov (SEC 3)",
           "classroom": "BILIK KULIAH 4-21"
         },
         {
@@ -27066,9 +27028,9 @@
           "period": "5-6",
           "time": "12:00",
           "timeEnd": "14:00",
-          "subject": "MPU2272-PCS",
-          "teacher": "Intan Nurzakiah",
-          "class": "DDB0202 - Oct (SEC 6)",
+          "subject": "PFN2143-FFM",
+          "teacher": "Afizah",
+          "class": "DDM0401 - Nov (SEC 9)",
           "classroom": "BILIK KULIAH 4-22"
         },
         {
@@ -27589,9 +27551,9 @@
           "period": "5-6",
           "time": "12:00",
           "timeEnd": "14:00",
-          "subject": "PFN2143-FFM",
-          "teacher": "Afizah",
-          "class": "DDM0401 - Nov (SEC 9)",
+          "subject": "MPU2272-PCS",
+          "teacher": "Intan Nurzakiah",
+          "class": "DDB0202 - Oct (SEC 6)",
           "classroom": "BILIK KULIAH 4-25"
         },
         {
@@ -27629,19 +27591,9 @@
           "period": "5-6",
           "time": "12:00",
           "timeEnd": "14:00",
-          "subject": "PFN2143-FFM",
-          "teacher": "Afizah",
-          "class": "DDB0403 - Nov (SEC 3)",
-          "classroom": "BILIK KULIAH 4-25"
-        },
-        {
-          "day": "Tuesday",
-          "period": "7-8",
-          "time": "14:00",
-          "timeEnd": "16:00",
-          "subject": "POB2113 - OB",
-          "teacher": "Nik M.Hakimie",
-          "class": "DDB0503 - Nov (SEC 6)",
+          "subject": "PMK3293-CSM",
+          "teacher": "Nurshafina",
+          "class": "DDM0502  - Nov (SEC 12)",
           "classroom": "BILIK KULIAH 4-25"
         },
         {
@@ -27672,16 +27624,6 @@
           "subject": "PFN2143-FFM",
           "teacher": "Afizah",
           "class": "DDM0401 - Nov (SEC 9)",
-          "classroom": "BILIK KULIAH 4-25"
-        },
-        {
-          "day": "Thursday",
-          "period": "3-4",
-          "time": "10:00",
-          "timeEnd": "12:00",
-          "subject": "POB2113 - OB",
-          "teacher": "Nik M.Hakimie",
-          "class": "DDB0502 - Nov (SEC 5)",
           "classroom": "BILIK KULIAH 4-25"
         },
         {
@@ -27745,9 +27687,9 @@
           "period": "1-2",
           "time": "08:00",
           "timeEnd": "10:00",
-          "subject": "MPU2352/MPU2442 KIAR",
+          "subject": "MPU2352/MPU2353/MPU2442",
           "teacher": "Khairul Azhar",
-          "class": "DDM0401 - Nov (SEC 9)",
+          "class": "DDM0401 - Nov (SEC 9), DTE0502 - Nov (SEC 22)",
           "classroom": "BILIK TUTORIAL 2-01"
         },
         {
@@ -27815,6 +27757,27 @@
           "teacher": "Nurfaizura",
           "class": "DDB0504 - Nov (SEC 7)",
           "classroom": "BILIK TUTORIAL 3-04"
+        }
+      ]
+    },
+    {
+      "id": "*120",
+      "name": "Bilik Bincang 4-03",
+      "slots": []
+    },
+    {
+      "id": "*121",
+      "name": "Bilik Bincang 4-04",
+      "slots": [
+        {
+          "day": "Tuesday",
+          "period": "7-8",
+          "time": "14:00",
+          "timeEnd": "16:00",
+          "subject": "CPM1022 - CCT( R)",
+          "teacher": "Mohd Shazli",
+          "class": "DIM0504 - Nov (SEC 54)",
+          "classroom": "Bilik Bincang 4-04"
         }
       ]
     },
@@ -28545,6 +28508,16 @@
           "subject": "CPM2034 - MPM",
           "teacher": "Nurul Shakura",
           "class": "DIM0402 - Nov (SEC 48)",
+          "classroom": "MAKMAL KOMPUTER 2-06"
+        },
+        {
+          "day": "Tuesday",
+          "period": "7-8",
+          "time": "14:00",
+          "timeEnd": "16:00",
+          "subject": "POB2113 - OB",
+          "teacher": "Nik M.Hakimie",
+          "class": "DDB0503 - Nov (SEC 6)",
           "classroom": "MAKMAL KOMPUTER 2-06"
         },
         {
@@ -30512,6 +30485,16 @@
       "name": "ONLINE 112",
       "slots": [
         {
+          "day": "Monday",
+          "period": "5",
+          "time": "12:00",
+          "timeEnd": "13:00",
+          "subject": "HSL1093-IL",
+          "teacher": "Nur Fatihah",
+          "class": "DTE0403 - Nov (SEC 17)",
+          "classroom": "ONLINE 112"
+        },
+        {
           "day": "Wednesday",
           "period": "5",
           "time": "12:00",
@@ -30519,16 +30502,6 @@
           "subject": "HSL1093-IL",
           "teacher": "Nur Fatihah",
           "class": "DTE0406 - Nov (SEC 20)",
-          "classroom": "ONLINE 112"
-        },
-        {
-          "day": "Wednesday",
-          "period": "6",
-          "time": "13:00",
-          "timeEnd": "14:00",
-          "subject": "HSL1093-IL",
-          "teacher": "Nur Fatihah",
-          "class": "DTE0403 - Nov (SEC 17)",
           "classroom": "ONLINE 112"
         },
         {
@@ -31359,16 +31332,6 @@
       "name": "ONLINE 25",
       "slots": [
         {
-          "day": "Monday",
-          "period": "5",
-          "time": "12:00",
-          "timeEnd": "13:00",
-          "subject": "POB2113 - OB",
-          "teacher": "Nik M.Hakimie",
-          "class": "DDB0503 - Nov (SEC 6)",
-          "classroom": "ONLINE 25"
-        },
-        {
           "day": "Thursday",
           "period": "7",
           "time": "14:00",
@@ -31406,6 +31369,16 @@
           "subject": "POB2113 - OB",
           "teacher": "Nik M.Hakimie",
           "class": "DDB0501 - Nov (SEC 4)",
+          "classroom": "ONLINE 25"
+        },
+        {
+          "day": "Friday",
+          "period": "3",
+          "time": "10:00",
+          "timeEnd": "11:00",
+          "subject": "POB2113 - OB",
+          "teacher": "Nik M.Hakimie",
+          "class": "DDB0503 - Nov (SEC 6)",
           "classroom": "ONLINE 25"
         },
         {
@@ -31664,33 +31637,13 @@
       "name": "ONLINE 31",
       "slots": [
         {
-          "day": "Thursday",
-          "period": "7",
-          "time": "14:00",
-          "timeEnd": "15:00",
-          "subject": "HOC2013-O.COMM",
-          "teacher": "Alya Zulaiqha",
-          "class": "DDB0101 - Oct (SEC 1)",
-          "classroom": "ONLINE 31"
-        },
-        {
           "day": "Friday",
           "period": "1",
           "time": "08:00",
           "timeEnd": "09:00",
           "subject": "HOC2013-O.COMM",
           "teacher": "Alya Zulaiqha",
-          "class": "DDM0101 - Oct (SEC 9)",
-          "classroom": "ONLINE 31"
-        },
-        {
-          "day": "Friday",
-          "period": "2",
-          "time": "09:00",
-          "timeEnd": "10:00",
-          "subject": "HOC2013-O.COMM",
-          "teacher": "Alya Zulaiqha",
-          "class": "DDB0102 - Oct (SEC 2)",
+          "class": "DDM0101 - Oct (SEC 9), DDB0101 - Oct (SEC 1), DDB0102 - Oct (SEC 2)",
           "classroom": "ONLINE 31"
         }
       ]
@@ -31717,6 +31670,16 @@
           "subject": "PBS3233-IB",
           "teacher": "Rabi'atul 'Aqilah",
           "class": "DDM0503  - Nov (SEC 13)",
+          "classroom": "ONLINE 32"
+        },
+        {
+          "day": "Thursday",
+          "period": "8",
+          "time": "15:00",
+          "timeEnd": "16:00",
+          "subject": "MPU2353-KIAR",
+          "teacher": "Khairul Azhar",
+          "class": "DTE0502 - Nov (SEC 22)",
           "classroom": "ONLINE 32"
         }
       ]
@@ -34239,8 +34202,8 @@
       "slots": []
     }
   ],
-  "totalSlots": 1147,
-  "scrapedAt": "2026-11-30T06:59:02.582Z",
+  "totalSlots": 1148,
+  "scrapedAt": "2026-12-08T12:19:05.552450",
   "ttNum": "36",
   "ttText": "Timetable Oktober - November 2026 (10/7 - 31/12/2026)"
 }
