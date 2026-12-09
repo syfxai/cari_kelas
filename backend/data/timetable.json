@@ -1285,6 +1285,16 @@
           "classroom": "BILIK KULIAH 2-10"
         },
         {
+          "day": "Thursday",
+          "period": "7-8",
+          "time": "14:00",
+          "timeEnd": "16:00",
+          "subject": "HPC2033 - RD2",
+          "teacher": "Arifah Hanan",
+          "class": "DTE0407 - Nov (SEC 21)",
+          "classroom": "BILIK TUTORIAL 2-02"
+        },
+        {
           "day": "Friday",
           "period": "1",
           "time": "08:00",
@@ -1293,6 +1303,16 @@
           "teacher": "Arifah Hanan",
           "class": "DTE0104 - Oct (SEC 18)",
           "classroom": "ONLINE 95"
+        },
+        {
+          "day": "Friday",
+          "period": "2",
+          "time": "09:00",
+          "timeEnd": "10:00",
+          "subject": "HPC2033 - RD2",
+          "teacher": "Arifah Hanan",
+          "class": "DTE0407 - Nov (SEC 21)",
+          "classroom": "BILIK TUTORIAL 2-02"
         },
         {
           "day": "Friday",
@@ -1594,6 +1614,16 @@
       "slots": [
         {
           "day": "Monday",
+          "period": "1-2",
+          "time": "08:00",
+          "timeEnd": "10:00",
+          "subject": "HSL3093-DP",
+          "teacher": "Athirah Maketar",
+          "class": "DTE0505 - Nov (SEC 25)",
+          "classroom": "BILIK KULIAH 4-24"
+        },
+        {
+          "day": "Monday",
           "period": "5",
           "time": "12:00",
           "timeEnd": "13:00",
@@ -1633,6 +1663,16 @@
           "classroom": "ONLINE 109"
         },
         {
+          "day": "Tuesday",
+          "period": "5-6",
+          "time": "12:00",
+          "timeEnd": "14:00",
+          "subject": "HPC1043 - WD 1",
+          "teacher": "Athirah Maketar",
+          "class": "DTE0407 - Nov (SEC 21)",
+          "classroom": "BILIK TUTORIAL 2-02"
+        },
+        {
           "day": "Wednesday",
           "period": "3-4",
           "time": "10:00",
@@ -1641,6 +1681,16 @@
           "teacher": "Athirah Maketar",
           "class": "DTE0405 - Nov (SEC 19)",
           "classroom": "BILIK KULIAH 2-03"
+        },
+        {
+          "day": "Wednesday",
+          "period": "5",
+          "time": "12:00",
+          "timeEnd": "13:00",
+          "subject": "HPC1043 - WD 1",
+          "teacher": "Athirah Maketar",
+          "class": "DTE0407 - Nov (SEC 21)",
+          "classroom": "ONLINE 108"
         },
         {
           "day": "Wednesday",
@@ -6137,7 +6187,7 @@
           "timeEnd": "12:00",
           "subject": "HET3083-TLSS",
           "teacher": "Nur Anis Afiqah",
-          "class": "DTE0401 - Nov (SEC 15), DTE0402 - Nov (SEC 16), DTE0403 - Nov (SEC 17)",
+          "class": "DTE0401 - Nov (SEC 15)",
           "classroom": "ONLINE 108"
         },
         {
@@ -6192,6 +6242,16 @@
         },
         {
           "day": "Thursday",
+          "period": "5",
+          "time": "12:00",
+          "timeEnd": "13:00",
+          "subject": "HET3083-TLSS",
+          "teacher": "Nur Anis Afiqah",
+          "class": "DTE0402 - Nov (SEC 16)",
+          "classroom": "ONLINE 108"
+        },
+        {
+          "day": "Thursday",
           "period": "7-8",
           "time": "14:00",
           "timeEnd": "16:00",
@@ -6209,6 +6269,16 @@
           "teacher": "Nur Anis Afiqah",
           "class": "DTE0707 - Nov (SEC 38)",
           "classroom": "ONLINE 107"
+        },
+        {
+          "day": "Friday",
+          "period": "4",
+          "time": "11:00",
+          "timeEnd": "12:00",
+          "subject": "HET3083-TLSS",
+          "teacher": "Nur Anis Afiqah",
+          "class": "DTE0403 - Nov (SEC 17)",
+          "classroom": "ONLINE 108"
         }
       ]
     },
@@ -8144,6 +8214,16 @@
         },
         {
           "day": "Monday",
+          "period": "6",
+          "time": "13:00",
+          "timeEnd": "14:00",
+          "subject": "CPM3043 - PP",
+          "teacher": "Nurul Hidayah",
+          "class": "DIA0501 - Nov (SEC 41)",
+          "classroom": "ONLINE 56"
+        },
+        {
+          "day": "Monday",
           "period": "7",
           "time": "14:00",
           "timeEnd": "15:00",
@@ -8170,6 +8250,16 @@
           "subject": "CIM1043 - HCI(R)",
           "teacher": "Nurul Hidayah",
           "class": "DIM0701 - Nov",
+          "classroom": "MAKMAL KOMPUTER 2-04"
+        },
+        {
+          "day": "Wednesday",
+          "period": "1-2",
+          "time": "08:00",
+          "timeEnd": "10:00",
+          "subject": "CPM3043 - PP",
+          "teacher": "Nurul Hidayah",
+          "class": "DIA0501 - Nov (SEC 41)",
           "classroom": "MAKMAL KOMPUTER 2-04"
         },
         {
@@ -9800,6 +9890,16 @@
         },
         {
           "day": "Monday",
+          "period": "5-6",
+          "time": "12:00",
+          "timeEnd": "14:00",
+          "subject": "HPC2023 - EG2",
+          "teacher": "Syahmi Zaki",
+          "class": "DTE0407 - Nov (SEC 21)",
+          "classroom": "BILIK TUTORIAL 2-02"
+        },
+        {
+          "day": "Monday",
           "period": "9-10",
           "time": "16:00",
           "timeEnd": "18:00",
@@ -9837,6 +9937,16 @@
           "teacher": "Syahmi Zaki",
           "class": "DTE0602 - Nov (SEC 30)",
           "classroom": "ONLINE 92"
+        },
+        {
+          "day": "Tuesday",
+          "period": "7",
+          "time": "14:00",
+          "timeEnd": "15:00",
+          "subject": "HPC2023 - EG2",
+          "teacher": "Syahmi Zaki",
+          "class": "DTE0407 - Nov (SEC 21)",
+          "classroom": "ONLINE 117"
         },
         {
           "day": "Tuesday",
@@ -15730,6 +15840,16 @@
         },
         {
           "day": "Monday",
+          "period": "6",
+          "time": "13:00",
+          "timeEnd": "14:00",
+          "subject": "CPM3043 - PP",
+          "teacher": "Nurul Hidayah",
+          "class": "DIA0501 - Nov (SEC 41)",
+          "classroom": "ONLINE 56"
+        },
+        {
+          "day": "Monday",
           "period": "7-8",
           "time": "14:00",
           "timeEnd": "16:00",
@@ -15757,6 +15877,16 @@
           "teacher": "Siti Nor Zaimah",
           "class": "DIA0501 - Nov (SEC 41)",
           "classroom": "MAKMAL KOMPUTER 3-11"
+        },
+        {
+          "day": "Wednesday",
+          "period": "1-2",
+          "time": "08:00",
+          "timeEnd": "10:00",
+          "subject": "CPM3043 - PP",
+          "teacher": "Nurul Hidayah",
+          "class": "DIA0501 - Nov (SEC 41)",
+          "classroom": "MAKMAL KOMPUTER 2-04"
         },
         {
           "day": "Wednesday",
@@ -20977,7 +21107,7 @@
           "timeEnd": "12:00",
           "subject": "HET3083-TLSS",
           "teacher": "Nur Anis Afiqah",
-          "class": "DTE0401 - Nov (SEC 15), DTE0402 - Nov (SEC 16), DTE0403 - Nov (SEC 17)",
+          "class": "DTE0401 - Nov (SEC 15)",
           "classroom": "ONLINE 108"
         },
         {
@@ -21119,16 +21249,6 @@
         },
         {
           "day": "Tuesday",
-          "period": "4",
-          "time": "11:00",
-          "timeEnd": "12:00",
-          "subject": "HET3083-TLSS",
-          "teacher": "Nur Anis Afiqah",
-          "class": "DTE0401 - Nov (SEC 15), DTE0402 - Nov (SEC 16), DTE0403 - Nov (SEC 17)",
-          "classroom": "ONLINE 108"
-        },
-        {
-          "day": "Tuesday",
           "period": "9-10",
           "time": "16:00",
           "timeEnd": "18:00",
@@ -21176,6 +21296,16 @@
           "teacher": "",
           "class": "DTE0402 - Nov (SEC 16)",
           "classroom": ""
+        },
+        {
+          "day": "Thursday",
+          "period": "5",
+          "time": "12:00",
+          "timeEnd": "13:00",
+          "subject": "HET3083-TLSS",
+          "teacher": "Nur Anis Afiqah",
+          "class": "DTE0402 - Nov (SEC 16)",
+          "classroom": "ONLINE 108"
         },
         {
           "day": "Thursday",
@@ -21243,16 +21373,6 @@
           "teacher": "Arifah Hanan",
           "class": "DTE0403 - Nov (SEC 17), DTE0404 - Nov (SEC 18)",
           "classroom": "ONLINE 96"
-        },
-        {
-          "day": "Tuesday",
-          "period": "4",
-          "time": "11:00",
-          "timeEnd": "12:00",
-          "subject": "HET3083-TLSS",
-          "teacher": "Nur Anis Afiqah",
-          "class": "DTE0401 - Nov (SEC 15), DTE0402 - Nov (SEC 16), DTE0403 - Nov (SEC 17)",
-          "classroom": "ONLINE 108"
         },
         {
           "day": "Tuesday",
@@ -21343,6 +21463,16 @@
           "teacher": "Nur Syafiqah Binti Rosli",
           "class": "DTE0403 - Nov (SEC 17), DTE0404 - Nov (SEC 18)",
           "classroom": "ONLINE 102"
+        },
+        {
+          "day": "Friday",
+          "period": "4",
+          "time": "11:00",
+          "timeEnd": "12:00",
+          "subject": "HET3083-TLSS",
+          "teacher": "Nur Anis Afiqah",
+          "class": "DTE0403 - Nov (SEC 17)",
+          "classroom": "ONLINE 108"
         }
       ]
     },
@@ -21724,6 +21854,73 @@
           "teacher": "Ahmad Nur Amine",
           "class": "DTE0406 - Nov (SEC 20)",
           "classroom": "BILIK KULIAH 2-06"
+        }
+      ]
+    },
+    {
+      "id": "*109",
+      "name": "DTE0407 - Nov (SEC 21)",
+      "short": "DTE0407 - Nov",
+      "slots": [
+        {
+          "day": "Monday",
+          "period": "5-6",
+          "time": "12:00",
+          "timeEnd": "14:00",
+          "subject": "HPC2023 - EG2",
+          "teacher": "Syahmi Zaki",
+          "class": "DTE0407 - Nov (SEC 21)",
+          "classroom": "BILIK TUTORIAL 2-02"
+        },
+        {
+          "day": "Tuesday",
+          "period": "5-6",
+          "time": "12:00",
+          "timeEnd": "14:00",
+          "subject": "HPC1043 - WD 1",
+          "teacher": "Athirah Maketar",
+          "class": "DTE0407 - Nov (SEC 21)",
+          "classroom": "BILIK TUTORIAL 2-02"
+        },
+        {
+          "day": "Tuesday",
+          "period": "7",
+          "time": "14:00",
+          "timeEnd": "15:00",
+          "subject": "HPC2023 - EG2",
+          "teacher": "Syahmi Zaki",
+          "class": "DTE0407 - Nov (SEC 21)",
+          "classroom": "ONLINE 117"
+        },
+        {
+          "day": "Wednesday",
+          "period": "5",
+          "time": "12:00",
+          "timeEnd": "13:00",
+          "subject": "HPC1043 - WD 1",
+          "teacher": "Athirah Maketar",
+          "class": "DTE0407 - Nov (SEC 21)",
+          "classroom": "ONLINE 108"
+        },
+        {
+          "day": "Thursday",
+          "period": "7-8",
+          "time": "14:00",
+          "timeEnd": "16:00",
+          "subject": "HPC2033 - RD2",
+          "teacher": "Arifah Hanan",
+          "class": "DTE0407 - Nov (SEC 21)",
+          "classroom": "BILIK TUTORIAL 2-02"
+        },
+        {
+          "day": "Friday",
+          "period": "2",
+          "time": "09:00",
+          "timeEnd": "10:00",
+          "subject": "HPC2033 - RD2",
+          "teacher": "Arifah Hanan",
+          "class": "DTE0407 - Nov (SEC 21)",
+          "classroom": "BILIK TUTORIAL 2-02"
         }
       ]
     },
@@ -22180,6 +22377,16 @@
       "name": "DTE0505 - Nov (SEC 25)",
       "short": "DTE0505 - Nov",
       "slots": [
+        {
+          "day": "Monday",
+          "period": "1-2",
+          "time": "08:00",
+          "timeEnd": "10:00",
+          "subject": "HSL3093-DP",
+          "teacher": "Athirah Maketar",
+          "class": "DTE0505 - Nov (SEC 25)",
+          "classroom": "BILIK KULIAH 4-24"
+        },
         {
           "day": "Monday",
           "period": "5",
@@ -27377,6 +27584,16 @@
       "slots": [
         {
           "day": "Monday",
+          "period": "1-2",
+          "time": "08:00",
+          "timeEnd": "10:00",
+          "subject": "HSL3093-DP",
+          "teacher": "Athirah Maketar",
+          "class": "DTE0505 - Nov (SEC 25)",
+          "classroom": "BILIK KULIAH 4-24"
+        },
+        {
+          "day": "Monday",
           "period": "3-4",
           "time": "10:00",
           "timeEnd": "12:00",
@@ -27727,7 +27944,48 @@
     {
       "id": "*23",
       "name": "BILIK TUTORIAL 2-02",
-      "slots": []
+      "slots": [
+        {
+          "day": "Monday",
+          "period": "5-6",
+          "time": "12:00",
+          "timeEnd": "14:00",
+          "subject": "HPC2023 - EG2",
+          "teacher": "Syahmi Zaki",
+          "class": "DTE0407 - Nov (SEC 21)",
+          "classroom": "BILIK TUTORIAL 2-02"
+        },
+        {
+          "day": "Tuesday",
+          "period": "5-6",
+          "time": "12:00",
+          "timeEnd": "14:00",
+          "subject": "HPC1043 - WD 1",
+          "teacher": "Athirah Maketar",
+          "class": "DTE0407 - Nov (SEC 21)",
+          "classroom": "BILIK TUTORIAL 2-02"
+        },
+        {
+          "day": "Thursday",
+          "period": "7-8",
+          "time": "14:00",
+          "timeEnd": "16:00",
+          "subject": "HPC2033 - RD2",
+          "teacher": "Arifah Hanan",
+          "class": "DTE0407 - Nov (SEC 21)",
+          "classroom": "BILIK TUTORIAL 2-02"
+        },
+        {
+          "day": "Friday",
+          "period": "2",
+          "time": "09:00",
+          "timeEnd": "10:00",
+          "subject": "HPC2033 - RD2",
+          "teacher": "Arifah Hanan",
+          "class": "DTE0407 - Nov (SEC 21)",
+          "classroom": "BILIK TUTORIAL 2-02"
+        }
+      ]
     },
     {
       "id": "*24",
@@ -28266,6 +28524,16 @@
           "subject": "CIM1043 - HCI(R)",
           "teacher": "Nurul Hidayah",
           "class": "DIM0701 - Nov",
+          "classroom": "MAKMAL KOMPUTER 2-04"
+        },
+        {
+          "day": "Wednesday",
+          "period": "1-2",
+          "time": "08:00",
+          "timeEnd": "10:00",
+          "subject": "CPM3043 - PP",
+          "teacher": "Nurul Hidayah",
+          "class": "DIA0501 - Nov (SEC 41)",
           "classroom": "MAKMAL KOMPUTER 2-04"
         },
         {
@@ -30322,7 +30590,17 @@
           "timeEnd": "12:00",
           "subject": "HET3083-TLSS",
           "teacher": "Nur Anis Afiqah",
-          "class": "DTE0401 - Nov (SEC 15), DTE0402 - Nov (SEC 16), DTE0403 - Nov (SEC 17)",
+          "class": "DTE0401 - Nov (SEC 15)",
+          "classroom": "ONLINE 108"
+        },
+        {
+          "day": "Wednesday",
+          "period": "5",
+          "time": "12:00",
+          "timeEnd": "13:00",
+          "subject": "HPC1043 - WD 1",
+          "teacher": "Athirah Maketar",
+          "class": "DTE0407 - Nov (SEC 21)",
           "classroom": "ONLINE 108"
         },
         {
@@ -30346,6 +30624,16 @@
           "classroom": "ONLINE 108"
         },
         {
+          "day": "Thursday",
+          "period": "5",
+          "time": "12:00",
+          "timeEnd": "13:00",
+          "subject": "HET3083-TLSS",
+          "teacher": "Nur Anis Afiqah",
+          "class": "DTE0402 - Nov (SEC 16)",
+          "classroom": "ONLINE 108"
+        },
+        {
           "day": "Friday",
           "period": "2",
           "time": "09:00",
@@ -30353,6 +30641,16 @@
           "subject": "EPC2033-RD2",
           "teacher": "Ahmad Nur Amine",
           "class": "DTE0201 - Oct (SEC 19), DTE0202 - Oct (SEC 20), DTE0203 - Oct (SEC 21)",
+          "classroom": "ONLINE 108"
+        },
+        {
+          "day": "Friday",
+          "period": "4",
+          "time": "11:00",
+          "timeEnd": "12:00",
+          "subject": "HET3083-TLSS",
+          "teacher": "Nur Anis Afiqah",
+          "class": "DTE0403 - Nov (SEC 17)",
           "classroom": "ONLINE 108"
         }
       ]
@@ -30590,7 +30888,18 @@
     {
       "id": "*164",
       "name": "ONLINE 117",
-      "slots": []
+      "slots": [
+        {
+          "day": "Tuesday",
+          "period": "7",
+          "time": "14:00",
+          "timeEnd": "15:00",
+          "subject": "HPC2023 - EG2",
+          "teacher": "Syahmi Zaki",
+          "class": "DTE0407 - Nov (SEC 21)",
+          "classroom": "ONLINE 117"
+        }
+      ]
     },
     {
       "id": "*165",
@@ -32384,6 +32693,16 @@
           "subject": "CDA2013 - DVC(R)",
           "teacher": "Nurul Hidayah",
           "class": "DIM0701 - Nov",
+          "classroom": "ONLINE 56"
+        },
+        {
+          "day": "Monday",
+          "period": "6",
+          "time": "13:00",
+          "timeEnd": "14:00",
+          "subject": "CPM3043 - PP",
+          "teacher": "Nurul Hidayah",
+          "class": "DIA0501 - Nov (SEC 41)",
           "classroom": "ONLINE 56"
         },
         {
@@ -34202,8 +34521,8 @@
       "slots": []
     }
   ],
-  "totalSlots": 1148,
-  "scrapedAt": "2026-12-08T12:19:05.552450",
+  "totalSlots": 1157,
+  "scrapedAt": "2026-12-09T07:29:00.453345",
   "ttNum": "36",
   "ttText": "Timetable Oktober - November 2026 (10/7 - 31/12/2026)"
 }
