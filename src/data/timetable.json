@@ -8476,16 +8476,6 @@
         },
         {
           "day": "Thursday",
-          "period": "3",
-          "time": "10:00",
-          "timeEnd": "11:00",
-          "subject": "EPC1013-LSD-1",
-          "teacher": "Nurul Yasmin",
-          "class": "DTE0104 - Oct (SEC 18)",
-          "classroom": "ONLINE 86"
-        },
-        {
-          "day": "Thursday",
           "period": "6",
           "time": "13:00",
           "timeEnd": "14:00",
@@ -8521,7 +8511,7 @@
           "timeEnd": "11:00",
           "subject": "EPC1013-LSD-1",
           "teacher": "Nurul Yasmin",
-          "class": "DTE0105 - Oct (SEC 33)",
+          "class": "DTE0105 - Oct (SEC 33), DTE0104 - Oct (SEC 18)",
           "classroom": "ONLINE 84"
         }
       ]
@@ -19066,16 +19056,6 @@
         },
         {
           "day": "Thursday",
-          "period": "3",
-          "time": "10:00",
-          "timeEnd": "11:00",
-          "subject": "EPC1013-LSD-1",
-          "teacher": "Nurul Yasmin",
-          "class": "DTE0104 - Oct (SEC 18)",
-          "classroom": "ONLINE 86"
-        },
-        {
-          "day": "Thursday",
           "period": "5-6",
           "time": "12:00",
           "timeEnd": "14:00",
@@ -19103,6 +19083,16 @@
           "teacher": "Muhammad Aidid",
           "class": "DTE0103 - Oct (SEC 17), DTE0104 - Oct (SEC 18)",
           "classroom": "ONLINE 99"
+        },
+        {
+          "day": "Friday",
+          "period": "3",
+          "time": "10:00",
+          "timeEnd": "11:00",
+          "subject": "EPC1013-LSD-1",
+          "teacher": "Nurul Yasmin",
+          "class": "DTE0105 - Oct (SEC 33), DTE0104 - Oct (SEC 18)",
+          "classroom": "ONLINE 84"
         },
         {
           "day": "Friday",
@@ -19238,7 +19228,7 @@
           "timeEnd": "11:00",
           "subject": "EPC1013-LSD-1",
           "teacher": "Nurul Yasmin",
-          "class": "DTE0105 - Oct (SEC 33)",
+          "class": "DTE0105 - Oct (SEC 33), DTE0104 - Oct (SEC 18)",
           "classroom": "ONLINE 84"
         },
         {
@@ -33662,7 +33652,7 @@
           "timeEnd": "11:00",
           "subject": "EPC1013-LSD-1",
           "teacher": "Nurul Yasmin",
-          "class": "DTE0105 - Oct (SEC 33)",
+          "class": "DTE0105 - Oct (SEC 33), DTE0104 - Oct (SEC 18)",
           "classroom": "ONLINE 84"
         }
       ]
@@ -33715,16 +33705,6 @@
           "subject": "EPC1033-RD 1",
           "teacher": "Zalina Mohd Zamri",
           "class": "DTE0102 - Oct (SEC 16)",
-          "classroom": "ONLINE 86"
-        },
-        {
-          "day": "Thursday",
-          "period": "3",
-          "time": "10:00",
-          "timeEnd": "11:00",
-          "subject": "EPC1013-LSD-1",
-          "teacher": "Nurul Yasmin",
-          "class": "DTE0104 - Oct (SEC 18)",
           "classroom": "ONLINE 86"
         },
         {
@@ -34552,7 +34532,7 @@
     }
   ],
   "totalSlots": 1158,
-  "scrapedAt": "2026-12-22T03:42:19.084882",
+  "scrapedAt": "2026-12-25T02:54:05.925433",
   "ttNum": "36",
   "ttText": "Timetable Oktober - November 2026 (10/7 - 31/12/2026)"
 }
